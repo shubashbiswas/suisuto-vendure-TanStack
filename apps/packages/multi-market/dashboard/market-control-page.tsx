@@ -1,5 +1,16 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { api } from '@vendure/dashboard';
+import React, { useState, useEffect } from 'react';
+import {
+    ActionBarItem,
+    Button,
+    FullWidthPageBlock,
+    Page,
+    PageActionBar,
+    PageLayout,
+    PageTitle,
+    api,
+    useQuery,
+    useQueryClient,
+} from '@vendure/dashboard';
 import {
     Globe,
     Plus,
@@ -207,11 +218,80 @@ const SIMULATE_ROUTING_QUERY = `
 `;
 
 
+const MARKETS_QUERY_KEY = ['suisuto', 'multi-market', 'dashboard'] as const;
+
+const DEFAULT_ROUTING_SETTINGS: RoutingSettings = {
+    enabled: true,
+    routingMode: 'immediate',
+    redirectStatusCode: 302,
+    preferenceCookieName: 'preferred_market',
+    preferenceCookieMaxAgeDays: 365,
+    skipCrawlers: true,
+    trustedProxyCidrs: [],
+    bypassQueryParam: 'skipredirect',
+};
+
+const executeGql = async (query: string, variables?: any) => {
+    if (api && typeof (api as any).query === 'function' && !query.trim().startsWith('mutation')) {
+        return (api as any).query(query, variables);
+    }
+    if (api && typeof (api as any).mutate === 'function' && query.trim().startsWith('mutation')) {
+        return (api as any).mutate(query, variables);
+    }
+    const res = await fetch('/admin-api', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ query, variables }),
+    });
+    const json = await res.json();
+    if (json.errors?.length) {
+        throw new Error(json.errors[0].message);
+    }
+    return json.data;
+};
+
+interface MarketsQueryData {
+    markets: MarketItem[];
+    channels: ChannelItem[];
+    routingSettings: RoutingSettings | null;
+}
+
 export function MarketControlPage() {
-    const [markets, setMarkets] = useState<MarketItem[]>([]);
-    const [channels, setChannels] = useState<ChannelItem[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const queryClient = useQueryClient();
+    const {
+        data,
+        isPending,
+        isFetching,
+        error: queryError,
+        refetch,
+    } = useQuery<MarketsQueryData>({
+        queryKey: MARKETS_QUERY_KEY,
+        queryFn: async () => {
+            const [marketData, channelData, routingData] = await Promise.all([
+                executeGql(GET_ADMIN_MARKETS_QUERY, { enabledOnly: false }),
+                executeGql(GET_CHANNELS_QUERY).catch(() => null),
+                executeGql(GET_ROUTING_SETTINGS_QUERY).catch(() => null),
+            ]);
+            return {
+                markets: (marketData?.adminMarkets ?? []) as MarketItem[],
+                channels: (channelData?.channels?.items ?? []) as ChannelItem[],
+                routingSettings:
+                    (routingData?.adminMarketRoutingSettings as RoutingSettings | undefined) ?? null,
+            };
+        },
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
+    });
+
+    const markets = data?.markets ?? [];
+    const channels = data?.channels ?? [];
+    const loading = isPending && !data;
+
+    const [actionError, setError] = useState<string | null>(null);
+    const error =
+        actionError ??
+        (queryError instanceof Error ? queryError.message : queryError ? String(queryError) : null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     // Filters & Search
@@ -243,17 +323,12 @@ export function MarketControlPage() {
     const [formSeoJson, setFormSeoJson] = useState('{}');
 
     // Geo Regional Router settings & simulator state
-    const [routingSettings, setRoutingSettings] = useState<RoutingSettings>({
-        enabled: true,
-        routingMode: 'immediate',
-        redirectStatusCode: 302,
-        preferenceCookieName: 'preferred_market',
-        preferenceCookieMaxAgeDays: 365,
-        skipCrawlers: true,
-        trustedProxyCidrs: [],
-        bypassQueryParam: 'skipredirect',
-    });
-    const [trustedCidrsInput, setTrustedCidrsInput] = useState('');
+    const [routingSettings, setRoutingSettings] = useState<RoutingSettings>(
+        () => data?.routingSettings ?? DEFAULT_ROUTING_SETTINGS
+    );
+    const [trustedCidrsInput, setTrustedCidrsInput] = useState(
+        () => (data?.routingSettings?.trustedProxyCidrs ?? []).join(', ')
+    );
     const [savingRouting, setSavingRouting] = useState(false);
 
     const [simPath, setSimPath] = useState('/');
@@ -264,56 +339,17 @@ export function MarketControlPage() {
     const [simResult, setSimResult] = useState<RoutingSimulationResult | null>(null);
     const [simulating, setSimulating] = useState(false);
 
-    const executeGql = async (query: string, variables?: any) => {
-        if (api && typeof (api as any).query === 'function' && !query.trim().startsWith('mutation')) {
-            return (api as any).query(query, variables);
-        }
-        if (api && typeof (api as any).mutate === 'function' && query.trim().startsWith('mutation')) {
-            return (api as any).mutate(query, variables);
-        }
-        const res = await fetch('/admin-api', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ query, variables }),
-        });
-        const json = await res.json();
-        if (json.errors?.length) {
-            throw new Error(json.errors[0].message);
-        }
-        return json.data;
-    };
-
-    const loadMarkets = useCallback(async () => {
-        setLoading(true);
-        setError(null);
-        try {
-            const [marketData, channelData, routingData] = await Promise.all([
-                executeGql(GET_ADMIN_MARKETS_QUERY, { enabledOnly: false }),
-                executeGql(GET_CHANNELS_QUERY).catch(() => null),
-                executeGql(GET_ROUTING_SETTINGS_QUERY).catch(() => null),
-            ]);
-            if (marketData?.adminMarkets) {
-                setMarkets(marketData.adminMarkets);
-            }
-            if (channelData?.channels?.items) {
-                setChannels(channelData.channels.items);
-            }
-            if (routingData?.adminMarketRoutingSettings) {
-                const rs = routingData.adminMarketRoutingSettings as RoutingSettings;
-                setRoutingSettings(rs);
-                setTrustedCidrsInput((rs.trustedProxyCidrs || []).join(', '));
-            }
-        } catch (err: any) {
-            setError(err.message || 'Failed to load markets');
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
     useEffect(() => {
-        loadMarkets();
-    }, [loadMarkets]);
+        if (data?.routingSettings) {
+            setRoutingSettings(data.routingSettings);
+            setTrustedCidrsInput((data.routingSettings.trustedProxyCidrs || []).join(', '));
+        }
+    }, [data?.routingSettings]);
+
+    const loadMarkets = async () => {
+        setError(null);
+        await queryClient.invalidateQueries({ queryKey: MARKETS_QUERY_KEY });
+    };
 
     const openCreateModal = () => {
         setEditingMarket(null);
@@ -500,8 +536,12 @@ export function MarketControlPage() {
                 },
             });
             if (data?.updateMarketRoutingSettings) {
-                setRoutingSettings(data.updateMarketRoutingSettings);
-                setTrustedCidrsInput((data.updateMarketRoutingSettings.trustedProxyCidrs || []).join(', '));
+                const updated = data.updateMarketRoutingSettings as RoutingSettings;
+                setRoutingSettings(updated);
+                setTrustedCidrsInput((updated.trustedProxyCidrs || []).join(', '));
+                queryClient.setQueryData<MarketsQueryData>(MARKETS_QUERY_KEY, prev =>
+                    prev ? { ...prev, routingSettings: updated } : prev
+                );
                 setSuccessMessage('Geo Regional Router settings saved.');
                 setTimeout(() => setSuccessMessage(null), 4000);
             }
@@ -557,30 +597,38 @@ export function MarketControlPage() {
     const uniqueChannels = new Set(markets.map(m => m.channelCode)).size;
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto p-4 sm:p-6 text-foreground">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                        <Globe className="size-6 text-primary" /> Multi-Market Configuration
-                    </h1>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        Configure regional storefront markets, deterministic URL routing, Vendure channel mappings, and content.
-                    </p>
-                </div>
-                <div className="flex items-center gap-2">
-                    <button
+        <Page pageId="markets-control">
+            <PageTitle>Multi-Market Configuration</PageTitle>
+            <PageActionBar>
+                <ActionBarItem itemId="refresh-markets">
+                    <Button
                         type="button"
-                        onClick={openCreateModal}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition shadow-xs cursor-pointer"
+                        variant="outline"
+                        onClick={() => {
+                            setError(null);
+                            void refetch();
+                        }}
+                        disabled={isFetching}
                     >
-                        <Plus className="size-4" /> Add Market
-                    </button>
-                </div>
-            </div>
+                        <RefreshCw className={`mr-2 size-4 ${isFetching ? 'animate-spin' : ''}`} /> Refresh
+                    </Button>
+                </ActionBarItem>
+                <ActionBarItem itemId="add-market">
+                    <Button type="button" onClick={openCreateModal}>
+                        <Plus className="mr-2 size-4" /> Add Market
+                    </Button>
+                </ActionBarItem>
+            </PageActionBar>
 
-            {/* KPI / Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <PageLayout>
+                <FullWidthPageBlock blockId="markets-main" className="animate-none!">
+                    <div className="w-full space-y-6 text-foreground">
+                        <p className="text-sm text-muted-foreground">
+                            Configure regional storefront markets, deterministic URL routing, Vendure channel mappings, and Geo Regional Router rules.
+                        </p>
+
+                {/* KPI / Summary Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="p-4 bg-card border border-border rounded-lg shadow-xs">
                     <div className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Total Markets</div>
                     <div className="text-2xl font-bold mt-1 text-foreground">{markets.length}</div>
@@ -791,10 +839,10 @@ export function MarketControlPage() {
             </div>
 
             {/* Geo Regional Router Settings & Non-Destructive Simulator */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
                 <form
                     onSubmit={handleSaveRoutingSettings}
-                    className="p-5 bg-card border border-border rounded-lg shadow-xs space-y-4"
+                    className="xl:col-span-7 p-5 bg-card border border-border rounded-lg shadow-xs space-y-4"
                 >
                     <div className="flex items-center justify-between">
                         <div>
@@ -950,7 +998,7 @@ export function MarketControlPage() {
 
                 <form
                     onSubmit={handleRunSimulation}
-                    className="p-5 bg-card border border-border rounded-lg shadow-xs space-y-4"
+                    className="xl:col-span-5 p-5 bg-card border border-border rounded-lg shadow-xs space-y-4"
                 >
                     <div>
                         <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
@@ -1392,6 +1440,9 @@ export function MarketControlPage() {
                     </div>
                 </div>
             )}
-        </div>
+                    </div>
+                </FullWidthPageBlock>
+            </PageLayout>
+        </Page>
     );
 }

@@ -1,5 +1,16 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { api } from '@vendure/dashboard';
+import React, { useState, useEffect } from 'react';
+import {
+    ActionBarItem,
+    Button,
+    FullWidthPageBlock,
+    Page,
+    PageActionBar,
+    PageLayout,
+    PageTitle,
+    api,
+    useQuery,
+    useQueryClient,
+} from '@vendure/dashboard';
 import {
     Globe,
     ShieldCheck,
@@ -250,101 +261,60 @@ const UPDATE_MAXMIND_DATABASE_MUTATION = `
     }
 `;
 
-export const GeoIpControlPage: React.FC = () => {
-    const [testIp, setTestIp] = useState('103.205.180.1');
-    const [isTesting, setIsTesting] = useState(false);
-    const [result, setResult] = useState<TestResult | null>(null);
-    const [history, setHistory] = useState<TestResult[]>([]);
-    const [activeTab, setActiveTab] = useState<'tester' | 'pipeline' | 'registry' | 'audit' | 'config'>('tester');
-    const [toastMessage, setToastMessage] = useState<string | null>(null);
-    const [toastType, setToastType] = useState<'success' | 'error'>('success');
-    const [stats, setStats] = useState<GeoIpStats>({
-        cacheEntriesCount: 0,
-        maxmindLoaded: false,
-        maxmindDbPath: null,
-        fallbackApiEnabled: true,
-        serviceConfig: DEFAULT_SERVICE_CONFIG,
-        totalLookups: 0,
-        cacheHits: 0,
-        tier0Hits: 0,
-        tier1Hits: 0,
-        tier2Hits: 0,
+const GEOIP_STATS_QUERY_KEY = ['suisuto', 'geoip', 'stats'] as const;
+const GEOIP_METADATA_QUERY_KEY = ['suisuto', 'geoip', 'metadata'] as const;
+const GEOIP_TEST_QUERY_KEY = ['suisuto', 'geoip', 'tester-history'] as const;
+
+const DEFAULT_GEOIP_STATS: GeoIpStats = {
+    cacheEntriesCount: 0,
+    maxmindLoaded: false,
+    maxmindDbPath: null,
+    fallbackApiEnabled: true,
+    serviceConfig: DEFAULT_SERVICE_CONFIG,
+    totalLookups: 0,
+    cacheHits: 0,
+    tier0Hits: 0,
+    tier1Hits: 0,
+    tier2Hits: 0,
+};
+
+interface GeoIpTesterState {
+    result: TestResult | null;
+    history: TestResult[];
+}
+
+const executeGeoIpGql = async (query: string, variables?: any) => {
+    if (api && typeof (api as any).query === 'function' && !query.trim().startsWith('mutation')) {
+        return (api as any).query(query, variables);
+    }
+    if (api && typeof (api as any).mutate === 'function' && query.trim().startsWith('mutation')) {
+        return (api as any).mutate(query, variables);
+    }
+    const res = await fetch('/admin-api', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ query, variables }),
     });
-    const [serviceConfig, setServiceConfig] = useState<GeoIpServiceConfig>(DEFAULT_SERVICE_CONFIG);
-    const [savingToggleKey, setSavingToggleKey] = useState<string | null>(null);
-    const [metadataList, setMetadataList] = useState<CountryMetadata[]>([]);
-    const [registrySearch, setRegistrySearch] = useState('');
-    const [isLoadingStats, setIsLoadingStats] = useState(false);
+    const json = await res.json();
+    if (json.errors?.length) {
+        throw new Error(json.errors[0].message);
+    }
+    return json.data;
+};
 
-    // MaxMind Downloader state
-    const [licenseKeyInput, setLicenseKeyInput] = useState('');
-    const [customUrlInput, setCustomUrlInput] = useState('');
-    const [isUpdatingDb, setIsUpdatingDb] = useState(false);
-
-    const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-        setToastMessage(msg);
-        setToastType(type);
-        setTimeout(() => setToastMessage(null), 5000);
-    };
-
-    const executeGql = async (query: string, variables?: any) => {
-        if (api && typeof (api as any).query === 'function' && !query.trim().startsWith('mutation')) {
-            return (api as any).query(query, variables);
-        }
-        if (api && typeof (api as any).mutate === 'function' && query.trim().startsWith('mutation')) {
-            return (api as any).mutate(query, variables);
-        }
-        const res = await fetch('/admin-api', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ query, variables }),
-        });
-        const json = await res.json();
-        if (json.errors?.length) {
-            throw new Error(json.errors[0].message);
-        }
-        return json.data;
-    };
-
-    const loadStats = useCallback(async () => {
-        setIsLoadingStats(true);
-        try {
-            const data = await executeGql(GET_GEOIP_STATS_QUERY);
-            if (data?.geoIpStats) {
-                setStats(data.geoIpStats);
-                if (data.geoIpStats.serviceConfig) {
-                    setServiceConfig(data.geoIpStats.serviceConfig);
-                }
-            }
-        } catch {
-            // Silently fallback if server is rebooting
-        } finally {
-            setIsLoadingStats(false);
-        }
-    }, []);
-
-    const loadMetadataList = useCallback(async () => {
-        try {
-            const data = await executeGql(GET_ALL_COUNTRY_METADATA_QUERY);
-            if (data?.allCountryMetadata) {
-                setMetadataList(data.allCountryMetadata);
-            }
-        } catch {
-            // Silently fallback
-        }
-    }, []);
-
-    const handleRunTest = async (ipToTest: string) => {
-        setIsTesting(true);
-        const clean = ipToTest.trim();
-
-        try {
-            const data = await executeGql(TEST_GEOIP_RESOLUTION_QUERY, { ip: clean });
-            if (data?.testGeoIpResolution) {
-                const res = data.testGeoIpResolution;
-                const flag = res.metadata?.flag || (res.detectedCountry ? COUNTRY_FLAGS[res.detectedCountry] || '🌐' : (res.isPrivate ? '🔒' : '🌐'));
-                const newResult: TestResult = {
+const runGeoIpLookup = async (ipToTest: string): Promise<{ entry: TestResult; fromApi: boolean }> => {
+    const clean = ipToTest.trim();
+    try {
+        const data = await executeGeoIpGql(TEST_GEOIP_RESOLUTION_QUERY, { ip: clean });
+        if (data?.testGeoIpResolution) {
+            const res = data.testGeoIpResolution;
+            const flag =
+                res.metadata?.flag ||
+                (res.detectedCountry ? COUNTRY_FLAGS[res.detectedCountry] || '🌐' : res.isPrivate ? '🔒' : '🌐');
+            return {
+                fromApi: true,
+                entry: {
                     id: Math.random().toString(36).substring(2, 9),
                     timestamp: new Date().toLocaleTimeString(),
                     ip: res.ip,
@@ -361,69 +331,180 @@ export const GeoIpControlPage: React.FC = () => {
                     latencyMs: res.latencyMs,
                     cached: res.cached,
                     metadata: res.metadata,
-                };
-                setResult(newResult);
-                setHistory((prev) => [newResult, ...prev.slice(0, 19)]);
-                loadStats();
-            }
-        } catch {
-            // Fallback diagnostic preview if API is temporarily unavailable
-            const isPrivate =
-                clean === '127.0.0.1' ||
-                clean === '::1' ||
-                clean === 'localhost' ||
-                clean.startsWith('10.') ||
-                clean.startsWith('192.168.');
-
-            let detectedCountry: string | null = null;
-            let tierUsed = 'Tier 0: Proxy Header Passthrough';
-
-            if (isPrivate) {
-                tierUsed = 'Filtered (Private / Loopback IP)';
-            } else if (clean.startsWith('103.205.')) {
-                detectedCountry = 'BD';
-                tierUsed = 'Tier 1: MaxMind MMDB (Local Binary)';
-            } else if (clean.startsWith('117.200.')) {
-                detectedCountry = 'IN';
-                tierUsed = 'Tier 1: MaxMind MMDB (Local Binary)';
-            } else if (clean.startsWith('5.36.')) {
-                detectedCountry = 'AE';
-                tierUsed = 'Tier 1: MaxMind MMDB (Local Binary)';
-            } else {
-                detectedCountry = 'US';
-                tierUsed = 'Tier 2: Public IP-API Fallback';
-            }
-
-            const flag = detectedCountry ? COUNTRY_FLAGS[detectedCountry] || '🌐' : (isPrivate ? '🔒' : '🌐');
-            const fallbackResult: TestResult = {
-                id: Math.random().toString(36).substring(2, 9),
-                timestamp: new Date().toLocaleTimeString(),
-                ip: clean,
-                isPrivate,
-                detectedCountry,
-                countryName: detectedCountry === 'BD' ? 'Bangladesh' : detectedCountry === 'IN' ? 'India' : detectedCountry === 'AE' ? 'United Arab Emirates' : 'United States',
-                flag,
-                marketCode: detectedCountry?.toLowerCase() || 'global',
-                urlPrefix: detectedCountry === 'BD' ? '/bd/' : detectedCountry === 'IN' ? '/in/' : '/',
-                atelier: detectedCountry === 'BD' ? 'Narayanganj Atelier' : detectedCountry === 'IN' ? 'Varanasi Atelier' : 'Global Export Atelier',
-                hubCode: detectedCountry === 'BD' ? 'BD_HUB' : detectedCountry === 'IN' ? 'IN_HUB' : 'DUAL_HUB',
-                currency: detectedCountry === 'BD' ? 'BDT ৳' : detectedCountry === 'IN' ? 'INR ₹' : 'USD $',
-                tierUsed,
-                latencyMs: 0.45,
-                cached: false,
+                },
             };
-            setResult(fallbackResult);
-            setHistory((prev) => [fallbackResult, ...prev.slice(0, 19)]);
+        }
+    } catch {
+        // Fallback diagnostic preview if API is temporarily unavailable
+    }
+
+    const isPrivate =
+        clean === '127.0.0.1' ||
+        clean === '::1' ||
+        clean === 'localhost' ||
+        clean.startsWith('10.') ||
+        clean.startsWith('192.168.');
+
+    let detectedCountry: string | null = null;
+    let tierUsed = 'Tier 0: Proxy Header Passthrough';
+
+    if (isPrivate) {
+        tierUsed = 'Filtered (Private / Loopback IP)';
+    } else if (clean.startsWith('103.205.')) {
+        detectedCountry = 'BD';
+        tierUsed = 'Tier 1: MaxMind MMDB (Local Binary)';
+    } else if (clean.startsWith('117.200.')) {
+        detectedCountry = 'IN';
+        tierUsed = 'Tier 1: MaxMind MMDB (Local Binary)';
+    } else if (clean.startsWith('5.36.')) {
+        detectedCountry = 'AE';
+        tierUsed = 'Tier 1: MaxMind MMDB (Local Binary)';
+    } else {
+        detectedCountry = 'US';
+        tierUsed = 'Tier 2: Public IP-API Fallback';
+    }
+
+    const flag = detectedCountry ? COUNTRY_FLAGS[detectedCountry] || '🌐' : isPrivate ? '🔒' : '🌐';
+    return {
+        fromApi: false,
+        entry: {
+            id: Math.random().toString(36).substring(2, 9),
+            timestamp: new Date().toLocaleTimeString(),
+            ip: clean,
+            isPrivate,
+            detectedCountry,
+            countryName:
+                detectedCountry === 'BD'
+                    ? 'Bangladesh'
+                    : detectedCountry === 'IN'
+                    ? 'India'
+                    : detectedCountry === 'AE'
+                    ? 'United Arab Emirates'
+                    : 'United States',
+            flag,
+            marketCode: detectedCountry?.toLowerCase() || 'global',
+            urlPrefix: detectedCountry === 'BD' ? '/bd/' : detectedCountry === 'IN' ? '/in/' : '/',
+            atelier:
+                detectedCountry === 'BD'
+                    ? 'Narayanganj Atelier'
+                    : detectedCountry === 'IN'
+                    ? 'Varanasi Atelier'
+                    : 'Global Export Atelier',
+            hubCode: detectedCountry === 'BD' ? 'BD_HUB' : detectedCountry === 'IN' ? 'IN_HUB' : 'DUAL_HUB',
+            currency: detectedCountry === 'BD' ? 'BDT ৳' : detectedCountry === 'IN' ? 'INR ₹' : 'USD $',
+            tierUsed,
+            latencyMs: 0.45,
+            cached: false,
+        },
+    };
+};
+
+export const GeoIpControlPage: React.FC = () => {
+    const queryClient = useQueryClient();
+    const [testIp, setTestIp] = useState('103.205.180.1');
+    const [isTesting, setIsTesting] = useState(false);
+    const [activeTab, setActiveTab] = useState<'tester' | 'pipeline' | 'registry' | 'audit' | 'config'>('tester');
+    const [toastMessage, setToastMessage] = useState<string | null>(null);
+    const [toastType, setToastType] = useState<'success' | 'error'>('success');
+
+    const {
+        data: statsData,
+        isFetching: isLoadingStats,
+        refetch: refetchStats,
+    } = useQuery<GeoIpStats | null>({
+        queryKey: GEOIP_STATS_QUERY_KEY,
+        queryFn: async () => {
+            try {
+                const data = await executeGeoIpGql(GET_GEOIP_STATS_QUERY);
+                return (data?.geoIpStats as GeoIpStats | undefined) ?? null;
+            } catch {
+                // Silently fallback if server is rebooting
+                return null;
+            }
+        },
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
+    });
+
+    const { data: metadataList = [], refetch: refetchMetadata } = useQuery<CountryMetadata[]>({
+        queryKey: GEOIP_METADATA_QUERY_KEY,
+        queryFn: async () => {
+            try {
+                const data = await executeGeoIpGql(GET_ALL_COUNTRY_METADATA_QUERY);
+                return (data?.allCountryMetadata as CountryMetadata[] | undefined) ?? [];
+            } catch {
+                return [];
+            }
+        },
+        staleTime: 5 * 60_000,
+        refetchOnWindowFocus: false,
+    });
+
+    const { data: testerState } = useQuery<GeoIpTesterState>({
+        queryKey: GEOIP_TEST_QUERY_KEY,
+        queryFn: async () => {
+            const { entry, fromApi } = await runGeoIpLookup('103.205.180.1');
+            if (fromApi) {
+                void queryClient.invalidateQueries({ queryKey: GEOIP_STATS_QUERY_KEY });
+            }
+            return { result: entry, history: [entry] };
+        },
+        staleTime: Infinity,
+        refetchOnWindowFocus: false,
+    });
+
+    const stats = statsData ?? DEFAULT_GEOIP_STATS;
+    const result = testerState?.result ?? null;
+    const history = testerState?.history ?? [];
+
+    const [serviceConfig, setServiceConfig] = useState<GeoIpServiceConfig>(
+        () => statsData?.serviceConfig ?? DEFAULT_SERVICE_CONFIG
+    );
+    const [savingToggleKey, setSavingToggleKey] = useState<string | null>(null);
+    const [registrySearch, setRegistrySearch] = useState('');
+
+    // MaxMind Downloader state
+    const [licenseKeyInput, setLicenseKeyInput] = useState('');
+    const [customUrlInput, setCustomUrlInput] = useState('');
+    const [isUpdatingDb, setIsUpdatingDb] = useState(false);
+
+    useEffect(() => {
+        if (statsData?.serviceConfig) {
+            setServiceConfig(statsData.serviceConfig);
+        }
+    }, [statsData?.serviceConfig]);
+
+    const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+        setToastMessage(msg);
+        setToastType(type);
+        setTimeout(() => setToastMessage(null), 5000);
+    };
+
+    const executeGql = executeGeoIpGql;
+
+    const loadStats = async () => {
+        await refetchStats();
+    };
+
+    const loadMetadataList = async () => {
+        await refetchMetadata();
+    };
+
+    const handleRunTest = async (ipToTest: string) => {
+        setIsTesting(true);
+        try {
+            const { entry, fromApi } = await runGeoIpLookup(ipToTest);
+            queryClient.setQueryData<GeoIpTesterState>(GEOIP_TEST_QUERY_KEY, (prev) => ({
+                result: entry,
+                history: [entry, ...(prev?.history ?? []).slice(0, 19)],
+            }));
+            if (fromApi) {
+                await queryClient.invalidateQueries({ queryKey: GEOIP_STATS_QUERY_KEY });
+            }
         } finally {
             setIsTesting(false);
         }
     };
-
-    useEffect(() => {
-        loadStats();
-        loadMetadataList();
-        handleRunTest('103.205.180.1');
-    }, [loadStats, loadMetadataList]);
 
     const handleClearCache = async () => {
         try {
@@ -481,7 +562,11 @@ export const GeoIpControlPage: React.FC = () => {
                 input: { [key]: nextValue },
             });
             if (data?.updateGeoIpServiceConfig) {
-                setServiceConfig(data.updateGeoIpServiceConfig);
+                const updated = data.updateGeoIpServiceConfig as GeoIpServiceConfig;
+                setServiceConfig(updated);
+                queryClient.setQueryData<GeoIpStats | null>(GEOIP_STATS_QUERY_KEY, (prev) =>
+                    prev ? { ...prev, serviceConfig: updated } : prev
+                );
                 showToast(
                     `${label} ${nextValue ? 'enabled' : 'disabled'} and saved.`,
                     'success'
@@ -501,7 +586,11 @@ export const GeoIpControlPage: React.FC = () => {
         try {
             const data = await executeGql(RESET_GEOIP_SERVICE_CONFIG_MUTATION);
             if (data?.resetGeoIpServiceConfig) {
-                setServiceConfig(data.resetGeoIpServiceConfig);
+                const updated = data.resetGeoIpServiceConfig as GeoIpServiceConfig;
+                setServiceConfig(updated);
+                queryClient.setQueryData<GeoIpStats | null>(GEOIP_STATS_QUERY_KEY, (prev) =>
+                    prev ? { ...prev, serviceConfig: updated } : prev
+                );
                 showToast('Service toggles reset to plugin defaults.', 'success');
                 await loadStats();
             }
@@ -525,49 +614,48 @@ export const GeoIpControlPage: React.FC = () => {
     });
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto p-4 sm:p-6 text-foreground">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-                        <div className="p-2 rounded-lg bg-primary/10 text-primary border border-primary/20">
-                            <Globe className="size-5" />
-                        </div>
-                        GeoIP Engine & Market Routing
-                    </h1>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        Hybrid multi-tier geolocation engine combining Reverse Proxy Headers, MaxMind MMDB, and IP-API Fallback with zero-downtime hot-reload.
-                    </p>
-                </div>
-                <div className="flex items-center gap-2">
-                    <button
+        <Page pageId="geoip-control">
+            <PageTitle>GeoIP Engine &amp; Market Routing</PageTitle>
+            <PageActionBar>
+                <ActionBarItem itemId="update-mmdb">
+                    <Button
                         type="button"
+                        variant="outline"
                         onClick={() => {
                             setActiveTab('config');
                         }}
-                        className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-border bg-card hover:bg-muted text-foreground transition shadow-xs cursor-pointer"
                         title="Configure MaxMind auto-downloader"
                     >
-                        <DownloadCloud className="size-4 text-primary" /> Update MMDB
-                    </button>
-                    <button
+                        <DownloadCloud className="mr-2 size-4 text-primary" /> Update MMDB
+                    </Button>
+                </ActionBarItem>
+                <ActionBarItem itemId="flush-geoip-cache">
+                    <Button
                         type="button"
+                        variant="outline"
                         onClick={handleClearCache}
-                        className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-border bg-card hover:bg-muted text-foreground transition shadow-xs cursor-pointer"
                         title="Flush 24-hour LRU cache"
                     >
-                        <RotateCcw className="size-4 text-muted-foreground" /> Flush Cache
-                    </button>
-                    <button
+                        <RotateCcw className="mr-2 size-4 text-muted-foreground" /> Flush Cache
+                    </Button>
+                </ActionBarItem>
+                <ActionBarItem itemId="geoip-health-check">
+                    <Button
                         type="button"
                         onClick={handleRunHealthCheck}
                         disabled={isLoadingStats}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition shadow-xs cursor-pointer disabled:opacity-50"
                     >
-                        <Sparkles className="size-4" /> {isLoadingStats ? 'Checking...' : 'Health Check'}
-                    </button>
-                </div>
-            </div>
+                        <Sparkles className="mr-2 size-4" /> {isLoadingStats ? 'Checking...' : 'Health Check'}
+                    </Button>
+                </ActionBarItem>
+            </PageActionBar>
+
+            <PageLayout>
+                <FullWidthPageBlock blockId="geoip-main" className="animate-none!">
+                    <div className="w-full space-y-6 text-foreground">
+                        <p className="text-sm text-muted-foreground">
+                            Hybrid multi-tier geolocation engine combining Reverse Proxy Headers, MaxMind MMDB, and IP-API Fallback with zero-downtime hot-reload.
+                        </p>
 
             {/* Notification Toast */}
             {toastMessage && (
@@ -595,7 +683,7 @@ export const GeoIpControlPage: React.FC = () => {
             )}
 
             {/* Pipeline Status Cards / KPI Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className={`p-4 bg-card border border-border rounded-lg shadow-xs hover:border-primary/40 transition ${!serviceConfig.enabled || !serviceConfig.proxyHeadersEnabled ? 'opacity-65' : ''}`}>
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -1542,6 +1630,9 @@ export const GeoIpControlPage: React.FC = () => {
                     </p>
                 </div>
             </div>
-        </div>
+                    </div>
+                </FullWidthPageBlock>
+            </PageLayout>
+        </Page>
     );
 };
