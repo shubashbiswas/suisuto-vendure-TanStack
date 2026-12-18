@@ -2,6 +2,14 @@ import { useState, useEffect, useCallback } from "react";
 import { Link } from "@/platform/tanstack/navigation";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 
+interface SlideHotspot {
+	x: number;
+	y: number;
+	title: string;
+	subtitle?: string;
+	href: string;
+}
+
 interface SlideItem {
 	id: string;
 	title: string;
@@ -10,6 +18,7 @@ interface SlideItem {
 	imageUrl: string;
 	link: string;
 	ctaText: string;
+	hotspots?: SlideHotspot[];
 }
 
 export function FullWidthSlidesSection({
@@ -20,16 +29,19 @@ export function FullWidthSlidesSection({
 	const validSlides = Array.isArray(slides) && slides.length > 0 ? slides : [];
 	const [currentIndex, setCurrentIndex] = useState(0);
 	const [isPaused, setIsPaused] = useState(false);
+	const [activeHotspot, setActiveHotspot] = useState<number | null>(null);
 
 	if (validSlides.length === 0) {
 		return null;
 	}
 
 	const nextSlide = useCallback(() => {
+		setActiveHotspot(null);
 		setCurrentIndex((prev) => (prev + 1) % validSlides.length);
 	}, [validSlides.length]);
 
 	const prevSlide = useCallback(() => {
+		setActiveHotspot(null);
 		setCurrentIndex((prev) => (prev - 1 + validSlides.length) % validSlides.length);
 	}, [validSlides.length]);
 
@@ -71,7 +83,7 @@ export function FullWidthSlidesSection({
 				))}
 
 				{/* Foreground content for current active slide */}
-				<div className="relative z-20 container mx-auto px-6 sm:px-12 py-16 sm:py-24">
+				<div className="relative z-20 container mx-auto px-3 sm:px-5 lg:px-6 py-16 sm:py-24">
 					<div key={currentIndex} className="max-w-xl space-y-4 animate-in fade-in slide-in-from-left-4 duration-500">
 						<div className="inline-block px-3 py-1 rounded-none bg-primary/80 backdrop-blur-md border border-primary/30 text-[9.5px] font-mono uppercase tracking-[0.3em] text-white">
 							{currentSlide.tag}
@@ -96,6 +108,46 @@ export function FullWidthSlidesSection({
 						</div>
 					</div>
 				</div>
+
+				{/* Interactive Lookbook Hotspots */}
+				{currentSlide.hotspots && currentSlide.hotspots.length > 0 && (
+					<div className="hidden md:block absolute inset-0 z-25 pointer-events-none">
+						{currentSlide.hotspots.map((spot, idx) => {
+							const isOpen = activeHotspot === idx;
+							return (
+								<div
+									key={`${currentSlide.id}-spot-${idx}`}
+									style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
+									className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto"
+								>
+									<button
+										type="button"
+										onClick={() => setActiveHotspot(isOpen ? null : idx)}
+										aria-label={`Inspect ${spot.title}`}
+										className="size-7 rounded-full bg-white text-black shadow-xl ring-4 ring-white/30 flex items-center justify-center hover:scale-110 transition-transform"
+									>
+										<span className="size-2 rounded-full bg-black" />
+									</button>
+									{isOpen && (
+										<div className="mt-2 w-56 bg-background/95 backdrop-blur-xl text-foreground border border-border p-3 shadow-2xl space-y-1.5">
+											<p className="font-serif text-sm font-medium line-clamp-1">{spot.title}</p>
+											{spot.subtitle && (
+												<p className="text-[11px] text-muted-foreground line-clamp-2">{spot.subtitle}</p>
+											)}
+											<Link
+												href={spot.href}
+												className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-primary hover:underline pt-1"
+											>
+												<span>Shop Piece</span>
+												<ArrowRight className="size-3" />
+											</Link>
+										</div>
+									)}
+								</div>
+							);
+						})}
+					</div>
+				)}
 
 				{/* Navigation arrows */}
 				{validSlides.length > 1 && (

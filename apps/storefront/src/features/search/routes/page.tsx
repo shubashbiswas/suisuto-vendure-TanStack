@@ -15,7 +15,7 @@ export default function SearchPage({
 	return (
 		<div className="min-h-screen bg-background pb-20">
 			<SearchTerm searchParams={searchParams} />
-			<div className="container mx-auto px-4">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				<SearchResults searchParams={searchParams} productData={productData} />
 			</div>
 		</div>

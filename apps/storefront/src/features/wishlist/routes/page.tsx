@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Price } from "@/features/pricing/price";
 import { useWishlist } from "@/features/wishlist/context/wishlist-context";
 import { getProductFallbackImage } from "@/features/products/product-fallback";
+import { RecentlyViewedStrip } from "@/features/products/recently-viewed";
 
 export default function WishlistPage() {
 	const { items, removeItem, clearWishlist, totalCount } = useWishlist();
@@ -12,7 +13,7 @@ export default function WishlistPage() {
 		<div className="min-h-[70vh] bg-background">
 			{/* Editorial Header */}
 			<section className="py-12 md:py-20 border-b border-border/40 bg-secondary/10">
-				<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+				<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 					<div className="max-w-3xl space-y-3">
 						<div className="inline-flex items-center gap-2 px-3 py-1 border border-border/80 bg-background text-[10px] font-mono tracking-[0.3em] uppercase text-muted-foreground">
 							<Heart className="size-3 text-rose-500 fill-rose-500" />
@@ -29,7 +30,7 @@ export default function WishlistPage() {
 			</section>
 
 			{/* Main Content */}
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6 py-8 md:py-12">
 				{totalCount === 0 ? (
 					/* Empty State */
 					<div className="max-w-lg mx-auto text-center py-16 space-y-6">
@@ -75,7 +76,7 @@ export default function WishlistPage() {
 						</div>
 
 						{/* Grid */}
-						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 sm:gap-8">
+						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-6">
 							{items.map((item) => (
 								<div
 									key={item.id}
@@ -164,6 +165,7 @@ export default function WishlistPage() {
 					</div>
 				)}
 			</div>
+			<RecentlyViewedStrip />
 		</div>
 	);
 }

@@ -252,7 +252,62 @@ export type introspection_types = {
  * If you need to reuse this data or update your `scalars`, update `tadaOutputLocation` to
  * instead save to a .ts instead of a .d.ts file.
  */
-// Vendure 3.6 added this Shop API mutation after the checked-in schema snapshot was generated.
+// Vendure 3.6+ runtime additions and Suisuto couture custom fields on top of the checked-in schema snapshot.
+type ProductCustomFields = {
+  kind: 'OBJECT';
+  name: 'ProductCustomFields';
+  fields: {
+    'originHub': { name: 'originHub'; type: { kind: 'SCALAR'; name: 'String'; ofType: null } };
+    'fabricCareGuide': { name: 'fabricCareGuide'; type: { kind: 'SCALAR'; name: 'String'; ofType: null } };
+    'modelSpecs': { name: 'modelSpecs'; type: { kind: 'SCALAR'; name: 'String'; ofType: null } };
+    'leadTimeDays': { name: 'leadTimeDays'; type: { kind: 'SCALAR'; name: 'Int'; ofType: null } };
+    'isCustomizable': { name: 'isCustomizable'; type: { kind: 'SCALAR'; name: 'Boolean'; ofType: null } };
+    'customTailoringFeePercent': { name: 'customTailoringFeePercent'; type: { kind: 'SCALAR'; name: 'Float'; ofType: null } };
+    'runwayVideoUrl': { name: 'runwayVideoUrl'; type: { kind: 'SCALAR'; name: 'String'; ofType: null } };
+    'pairedProductSlugs': { name: 'pairedProductSlugs'; type: { kind: 'SCALAR'; name: 'String'; ofType: null } };
+  };
+};
+
+type OrderLineCustomFields = {
+  kind: 'OBJECT';
+  name: 'OrderLineCustomFields';
+  fields: {
+    'sizingMode': { name: 'sizingMode'; type: { kind: 'SCALAR'; name: 'String'; ofType: null } };
+    'customMeasurements': { name: 'customMeasurements'; type: { kind: 'SCALAR'; name: 'String'; ofType: null } };
+    'tailoringNotes': { name: 'tailoringNotes'; type: { kind: 'SCALAR'; name: 'String'; ofType: null } };
+  };
+};
+
+type OrderLineCustomFieldsInput = {
+  kind: 'INPUT_OBJECT';
+  name: 'OrderLineCustomFieldsInput';
+  isOneOf: false;
+  inputFields: [
+    { name: 'sizingMode'; type: { kind: 'SCALAR'; name: 'String'; ofType: null }; defaultValue: null },
+    { name: 'customMeasurements'; type: { kind: 'SCALAR'; name: 'String'; ofType: null }; defaultValue: null },
+    { name: 'tailoringNotes'; type: { kind: 'SCALAR'; name: 'String'; ofType: null }; defaultValue: null },
+  ];
+};
+
+type storefront_product = Omit<introspection_types['Product'], 'fields'> & {
+  fields: Omit<introspection_types['Product']['fields'], 'customFields'> & {
+    'customFields': { name: 'customFields'; type: { kind: 'OBJECT'; name: 'ProductCustomFields'; ofType: null } };
+  };
+};
+
+type storefront_order_line = Omit<introspection_types['OrderLine'], 'fields'> & {
+  fields: Omit<introspection_types['OrderLine']['fields'], 'customFields'> & {
+    'customFields': { name: 'customFields'; type: { kind: 'OBJECT'; name: 'OrderLineCustomFields'; ofType: null } };
+  };
+};
+
+type storefront_add_item_input = Omit<introspection_types['AddItemInput'], 'inputFields'> & {
+  inputFields: [
+    ...introspection_types['AddItemInput']['inputFields'],
+    { name: 'customFields'; type: { kind: 'INPUT_OBJECT'; name: 'OrderLineCustomFieldsInput'; ofType: null }; defaultValue: null },
+  ];
+};
+
 type storefront_mutation = Omit<introspection_types['Mutation'], 'fields'> & {
   fields: introspection_types['Mutation']['fields'] & {
     'setCurrencyCodeForOrder': {
@@ -262,8 +317,14 @@ type storefront_mutation = Omit<introspection_types['Mutation'], 'fields'> & {
   };
 };
 
-type storefront_introspection_types = Omit<introspection_types, 'Mutation'> & {
+type storefront_introspection_types = Omit<introspection_types, 'Mutation' | 'Product' | 'OrderLine' | 'AddItemInput'> & {
   'Mutation': storefront_mutation;
+  'Product': storefront_product;
+  'OrderLine': storefront_order_line;
+  'AddItemInput': storefront_add_item_input;
+  'ProductCustomFields': ProductCustomFields;
+  'OrderLineCustomFields': OrderLineCustomFields;
+  'OrderLineCustomFieldsInput': OrderLineCustomFieldsInput;
 };
 
 export type introspection = {

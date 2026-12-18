@@ -63,7 +63,7 @@ export function FeaturedCollectionSection({
 }) {
     return (
         <section className="py-20 md:py-28 bg-background border-b border-border/40">
-            <div className="container mx-auto px-4">
+            <div className="container mx-auto px-3 sm:px-5 lg:px-6">
                 <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
                     <div className="space-y-2">
                         <span className="text-[10px] font-sans font-semibold uppercase tracking-[0.25em] text-primary/80">
@@ -95,7 +95,7 @@ export function FeaturedCollectionSection({
 export function AtelierPillarsSection() {
     return (
         <section className="py-20 md:py-28 bg-background border-b border-border/40">
-            <div className="container mx-auto px-4">
+            <div className="container mx-auto px-3 sm:px-5 lg:px-6">
                 <div className="text-center max-w-2xl mx-auto mb-16 space-y-3">
                     <span className="text-[10px] font-sans font-semibold uppercase tracking-[0.25em] text-primary/80">
                         The Atelier Standard
@@ -134,7 +134,7 @@ export function AtelierPillarsSection() {
 export function NewsletterSection() {
     return (
         <section className="py-24 bg-radial-[at_50%_50%] from-secondary/40 via-background to-background">
-            <div className="container mx-auto px-4">
+            <div className="container mx-auto px-3 sm:px-5 lg:px-6">
                 <div className="max-w-2xl mx-auto text-center space-y-6">
                     <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-border/60 bg-background text-[10.5px] font-sans font-semibold tracking-[0.22em] uppercase text-muted-foreground">
                         <Sparkles className="size-3 text-amber-500" />

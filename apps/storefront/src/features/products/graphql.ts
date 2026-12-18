@@ -12,6 +12,10 @@ export const ProductCardFragment = graphql(`
             id
             preview
         }
+        productVariantAsset {
+            id
+            preview
+        }
         priceWithTax {
             __typename
             ... on PriceRange {
@@ -35,6 +39,16 @@ export const GetProductDetailQuery = graphql(`
             assets {
                 id
                 preview
+            }
+            customFields {
+                originHub
+                fabricCareGuide
+                modelSpecs
+                leadTimeDays
+                isCustomizable
+                customTailoringFeePercent
+                runwayVideoUrl
+                pairedProductSlugs
             }
             variants {
                 id
@@ -70,6 +84,26 @@ export const GetProductDetailQuery = graphql(`
                 slug
                 parent {
                     id
+                }
+            }
+        }
+    }
+`);
+
+export const GetPairedProductsQuery = graphql(`
+    query GetPairedProducts($slugs: [String!]!) {
+        products(options: { filter: { slug: { in: $slugs } }, take: 6 }) {
+            items {
+                id
+                name
+                slug
+                featuredAsset {
+                    id
+                    preview
+                }
+                variants {
+                    id
+                    priceWithTax
                 }
             }
         }

@@ -27,7 +27,7 @@ export function HeroSection({
 		heroSubHeadline ||
 		"Generational handloom textiles reimagined through contemporary tailoring. Individually commissioned from master artisans with certified provenance.";
 	const ctaLabel = heroCtaLabel || "Explore The Runway";
-	const ctaHref = heroCtaHref || "/collections/atelier";
+	const ctaHref = heroCtaHref || "/collections/bridal-couture";
 
 	return (
 		<section className="relative min-h-[85vh] flex flex-col justify-between bg-black text-white overflow-hidden">
@@ -51,7 +51,7 @@ export function HeroSection({
 			<div className="relative z-10 pt-10" />
 
 			{/* Floating Editorial Headline & CTAs */}
-			<div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8 py-16">
+			<div className="container relative z-10 mx-auto px-3 sm:px-5 lg:px-6 py-16">
 				<div className="max-w-3xl space-y-6">
 					{/* Capsule Tag — slides down */}
 					<div className="animate-slide-down stagger-1 inline-flex items-center gap-2 px-3.5 py-1 border border-white/20 bg-black/40 backdrop-blur-md text-[10px] font-mono tracking-[0.3em] uppercase text-white/90">
@@ -108,7 +108,7 @@ export function HeroSection({
 
 			{/* Bottom Luxury Value Bar */}
 			<div className="relative z-10 border-t border-white/10 bg-black/60 backdrop-blur-md py-4">
-				<div className="container mx-auto px-4">
+				<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 					<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center sm:text-left text-xs text-white/70">
 						<div className="flex items-center justify-center sm:justify-start gap-2.5">
 							<Award className="size-4 text-amber-400 shrink-0" />

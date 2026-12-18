@@ -46,7 +46,10 @@ import {
 	GetTopCollectionsQuery,
 } from "@/features/collections/graphql";
 import { GetOrderByCodeQuery } from "@/features/orders/graphql";
-import { GetProductDetailQuery } from "@/features/products/graphql";
+import {
+	GetPairedProductsQuery,
+	GetProductDetailQuery,
+} from "@/features/products/graphql";
 import { SearchProductsQuery } from "@/features/search/graphql";
 import { registerShopOperations } from "@/platform/vendure/api.server";
 import { GetActiveChannelQuery } from "@/platform/vendure/channel-graphql";
@@ -94,6 +97,7 @@ registerShopOperations([
 	GetCollectionPageQuery,
 	GetCollectionProductsQuery,
 	GetTopCollectionsQuery,
+	GetPairedProductsQuery,
 	GetProductDetailQuery,
 	SearchProductsQuery,
 	GetOrderByCodeQuery,

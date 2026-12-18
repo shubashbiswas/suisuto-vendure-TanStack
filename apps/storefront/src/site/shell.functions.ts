@@ -6,7 +6,7 @@ import {
 import { GetActiveOrderQuery } from "@/features/cart/graphql";
 import { GetTopCollectionsQuery } from "@/features/collections/graphql";
 import { getCurrencyCookie } from "@/features/currency/currency.server";
-import { getLocale } from "@/paraglide/runtime";
+import { getCatalogLanguageCode } from "@/platform/i18n/catalog-language.server";
 import { cachedPublicData } from "@/platform/cache/public-cache";
 import { noStoreMiddleware } from "@/platform/middleware";
 import { queryOnServer } from "@/platform/vendure/api.server";
@@ -23,12 +23,12 @@ import {
 /** Public shell with internally cached catalog/channel data and request currency. */
 export const getPublicShellData = createServerFn({ method: "GET" }).handler(
 	async () => {
-		const locale = getLocale();
 		const activeRegion = getActiveRegionOnServer();
 		const channelToken = getChannelTokenForRegion(activeRegion);
 		const currencyCookie = getCurrencyCookie();
 		const availableRegions = await getDynamicRegions();
 		const regionConfig = getRegionConfig(activeRegion);
+		const locale = getCatalogLanguageCode(regionConfig.defaultLanguageCode);
 		const [channel, collections, marketConfig] = await Promise.all([
 			getActiveChannel(activeRegion).catch((err) => {
 				console.warn(`[Shell] Failed to fetch active channel for ${activeRegion}:`, err);

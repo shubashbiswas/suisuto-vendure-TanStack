@@ -1,5 +1,5 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { Allow, Permission } from '@vendure/core';
+import { Allow, Ctx, Permission, RequestContext } from '@vendure/core';
 import {
     FlushGeoIpCacheResult,
     GeoIpHybridService,
@@ -11,6 +11,7 @@ import {
     UpdateMaxMindDatabaseResult,
 } from '../services/geoip-downloader.service';
 import { CountryMetadata } from '../constants/country-metadata';
+import { GeoIpServiceConfigUpdate, GeoIpServiceToggles } from '../types/geoip.types';
 
 @Resolver()
 export class GeoIpAdminResolver {
@@ -31,6 +32,12 @@ export class GeoIpAdminResolver {
     @Allow(Permission.SuperAdmin, Permission.Authenticated)
     async geoIpStats(): Promise<GeoIpStats> {
         return this.geoIpService.getStats();
+    }
+
+    @Query()
+    @Allow(Permission.SuperAdmin, Permission.Authenticated)
+    async geoIpServiceConfig(): Promise<GeoIpServiceToggles> {
+        return this.geoIpService.getServiceConfig();
     }
 
     @Query()
@@ -60,5 +67,22 @@ export class GeoIpAdminResolver {
         @Args('customUrl', { nullable: true }) customUrl?: string
     ): Promise<UpdateMaxMindDatabaseResult> {
         return this.downloaderService.downloadAndReload({ licenseKey, customUrl });
+    }
+
+    @Mutation()
+    @Allow(Permission.SuperAdmin)
+    async updateGeoIpServiceConfig(
+        @Ctx() ctx: RequestContext,
+        @Args('input') input: GeoIpServiceConfigUpdate
+    ): Promise<GeoIpServiceToggles> {
+        return this.geoIpService.updateServiceConfig(input, ctx);
+    }
+
+    @Mutation()
+    @Allow(Permission.SuperAdmin)
+    async resetGeoIpServiceConfig(
+        @Ctx() ctx: RequestContext
+    ): Promise<GeoIpServiceToggles> {
+        return this.geoIpService.resetServiceConfig(ctx);
     }
 }

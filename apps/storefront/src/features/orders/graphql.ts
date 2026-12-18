@@ -6,13 +6,22 @@ export const GetOrderByCodeQuery = graphql(`
             id
             code
             state
+            orderPlacedAt
+            subTotalWithTax
+            shippingWithTax
             totalWithTax
             currencyCode
+            couponCodes
+            discounts {
+                description
+                amountWithTax
+            }
             lines {
                 id
                 productVariant {
                     id
                     name
+                    sku
                     product {
                         id
                         name
@@ -25,6 +34,18 @@ export const GetOrderByCodeQuery = graphql(`
                 }
                 quantity
                 linePriceWithTax
+            }
+            fulfillments {
+                id
+                state
+                method
+                trackingCode
+                createdAt
+                updatedAt
+                summary {
+                    orderLineId
+                    quantity
+                }
             }
             shippingAddress {
                 fullName

@@ -26,8 +26,16 @@ export function setRegionCookie(region: MarketRegion) {
 export function getRegionCookie(): MarketRegion | undefined {
 	try {
 		const val = getCookie(REGION_COOKIE);
-		if (val && typeof val === "string" && val.trim().length > 0) {
-			return val.trim().toLowerCase() as MarketRegion;
+		if (val && typeof val === "string") {
+			const normalized = val.trim().toLowerCase();
+			if (
+				normalized.length > 0 &&
+				/^[a-z0-9-]+$/.test(normalized) &&
+				!normalized.startsWith("_") &&
+				normalized !== "api"
+			) {
+				return normalized as MarketRegion;
+			}
 		}
 	} catch {
 		return undefined;
@@ -65,7 +73,7 @@ async function fetchAvailableMarketsFromVendure(): Promise<RegionConfig[]> {
 		const json = await res.json();
 		const items = json?.data?.availableMarkets;
 		if (Array.isArray(items) && items.length > 0) {
-			return items.map((m: {
+			const mapped: RegionConfig[] = items.map((m: {
 				code: string;
 				token: string;
 				name: string;
@@ -84,6 +92,9 @@ async function fetchAvailableMarketsFromVendure(): Promise<RegionConfig[]> {
 					availableCurrencyCodes: m.availableCurrencyCodes,
 				})
 			);
+			return mapped.some((r) => r.code === "global")
+				? mapped
+				: [DEFAULT_GLOBAL_REGION, ...mapped];
 		}
 	} catch (e) {
 		console.warn("Failed to fetch available markets from Vendure:", e);
@@ -163,15 +174,11 @@ export function getChannelTokenForRegion(region?: MarketRegion): string {
 	const match = dynamicMarketsMemoryCache.find(
 		(m) => m.code.toLowerCase() === activeRegion || m.token.toLowerCase() === activeRegion
 	);
-	if (match?.token) {
+	if (match?.token && match.token !== "global") {
 		return match.token;
 	}
 
-	if (activeRegion === "global" || activeRegion === "") {
-		return "global";
-	}
-
-	// Dynamic market fallback: if a dedicated channel is not yet configured, use default channel
+	// Global / default channel uses Vendure's __default_channel__ (empty vendure-token header)
 	return "";
 }
 

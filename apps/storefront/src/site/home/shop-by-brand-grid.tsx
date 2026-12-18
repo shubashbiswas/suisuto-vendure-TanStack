@@ -29,7 +29,7 @@ export function ShopByBrandGrid({
 
 	return (
 		<section className="py-20 md:py-28 bg-secondary/15 border-b border-border/40">
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				<div className="text-center max-w-2xl mx-auto mb-14 space-y-2">
 					<div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-[10px] font-mono uppercase tracking-[0.25em] text-primary">
 						<Sparkles className="size-3" />

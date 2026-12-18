@@ -21,7 +21,7 @@ export function buildSearchInput({
 	searchParams,
 	collectionSlug,
 }: BuildSearchInputOptions): SearchInputParams {
-	const take = 12;
+	const take = 16;
 	const skip = (searchParams.page - 1) * take;
 
 	// Map sort parameter to Vendure SearchResultSortParameter

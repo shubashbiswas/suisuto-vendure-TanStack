@@ -192,5 +192,140 @@ describe('GeoIP Hybrid Plugin Test Suite', () => {
             assert.strictEqual(reloaded, false);
         });
     });
+
+    describe('7. Service Enable / Disable Toggles', () => {
+        it('disables all resolution and middleware injection when enabled=false', async () => {
+            const service = new GeoIpHybridService({ enabled: false, allowMockHeaders: true });
+            const req = {
+                headers: {
+                    'cf-ipcountry': 'BD',
+                    'x-mock-country': 'US',
+                },
+            };
+            assert.strictEqual(await service.resolveCountry(req), null);
+
+            const diag = await service.testResolution('8.8.8.8');
+            assert.strictEqual(diag.detectedCountry, null);
+            assert.strictEqual(diag.tierUsed, 'Disabled (Master Switch Off)');
+
+            const middleware = createGeoIpMiddleware(service);
+            await middleware(req, {}, () => {});
+            assert.strictEqual((req.headers as Record<string, any>)['x-country-code'], undefined);
+        });
+
+        it('ignores proxy headers when proxyHeadersEnabled=false', async () => {
+            const service = new GeoIpHybridService({
+                proxyHeadersEnabled: false,
+                fallbackApiEnabled: false,
+                maxmindEnabled: false,
+            });
+            const req = {
+                headers: {
+                    'cf-ipcountry': 'BD',
+                    'x-country-code': 'IN',
+                },
+            };
+            assert.strictEqual(await service.resolveCountry(req), null);
+        });
+
+        it('ignores only cf-ipcountry when cloudflareHeaderEnabled=false', async () => {
+            const service = new GeoIpHybridService({
+                proxyHeadersEnabled: true,
+                cloudflareHeaderEnabled: false,
+                fallbackApiEnabled: false,
+                maxmindEnabled: false,
+            });
+            assert.strictEqual(
+                await service.resolveCountry({ headers: { 'cf-ipcountry': 'BD' } }),
+                null
+            );
+            assert.strictEqual(
+                await service.resolveCountry({ headers: { 'cf-ipcountry': 'BD', 'x-country-code': 'IN' } }),
+                'IN'
+            );
+        });
+
+        it('skips header enrichment when headerEnrichmentEnabled=false', async () => {
+            const middleware = createGeoIpMiddleware({
+                allowMockHeaders: true,
+                headerEnrichmentEnabled: false,
+            });
+            const req = {
+                headers: {
+                    'x-mock-country': 'BD',
+                } as Record<string, any>,
+            };
+            await middleware(req, {}, () => {});
+            assert.strictEqual(req.headers['x-country-code'], 'BD');
+            assert.strictEqual(req.headers['x-country-currency'], undefined);
+            assert.strictEqual(req.headers['x-country-dial-code'], undefined);
+        });
+
+        it('toggles ipWhoIsEnabled and ipApiComEnabled independently', async () => {
+            const originalFetch = globalThis.fetch;
+            const calledUrls: string[] = [];
+            globalThis.fetch = (async (input: any) => {
+                const url = String(input);
+                calledUrls.push(url);
+                if (url.includes('ipwho.is')) {
+                    return {
+                        ok: true,
+                        json: async () => ({ success: true, country_code: 'BD' }),
+                    } as any;
+                }
+                if (url.includes('ip-api.com')) {
+                    return {
+                        ok: true,
+                        json: async () => ({ status: 'success', countryCode: 'IN' }),
+                    } as any;
+                }
+                throw new Error(`Unexpected URL: ${url}`);
+            }) as typeof fetch;
+
+            try {
+                const serviceOnlyIpApi = new GeoIpHybridService({
+                    maxmindEnabled: false,
+                    cacheEnabled: false,
+                    fallbackApiEnabled: true,
+                    ipWhoIsEnabled: false,
+                    ipApiComEnabled: true,
+                });
+                const res = await serviceOnlyIpApi.testResolution('1.1.1.1');
+                assert.strictEqual(res.detectedCountry, 'IN');
+                assert.strictEqual(calledUrls.some(u => u.includes('ipwho.is')), false);
+                assert.strictEqual(calledUrls.some(u => u.includes('ip-api.com')), true);
+
+                calledUrls.length = 0;
+                await serviceOnlyIpApi.updateServiceConfig({
+                    ipWhoIsEnabled: true,
+                    ipApiComEnabled: false,
+                });
+                const res2 = await serviceOnlyIpApi.testResolution('1.1.1.1');
+                assert.strictEqual(res2.detectedCountry, 'BD');
+                assert.strictEqual(calledUrls.some(u => u.includes('ipwho.is')), true);
+                assert.strictEqual(calledUrls.some(u => u.includes('ip-api.com')), false);
+            } finally {
+                globalThis.fetch = originalFetch;
+            }
+        });
+
+        it('updates and resets runtime service config', async () => {
+            const service = new GeoIpHybridService({ maxmindEnabled: false });
+            assert.strictEqual(service.getServiceConfig().maxmindEnabled, false);
+            assert.strictEqual(service.getServiceConfig().cacheEnabled, true);
+
+            const updated = await service.updateServiceConfig({
+                cacheEnabled: false,
+                fallbackApiEnabled: false,
+            });
+            assert.strictEqual(updated.cacheEnabled, false);
+            assert.strictEqual(updated.fallbackApiEnabled, false);
+
+            const reset = await service.resetServiceConfig();
+            assert.strictEqual(reset.maxmindEnabled, false);
+            assert.strictEqual(reset.cacheEnabled, true);
+            assert.strictEqual(reset.fallbackApiEnabled, true);
+        });
+    });
 });
 

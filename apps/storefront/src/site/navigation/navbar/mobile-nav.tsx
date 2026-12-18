@@ -102,12 +102,7 @@ export function MobileNav({
 							<img
 								src="/logos/logo-s-b.webp"
 								alt="Suisuto"
-								className="size-full object-contain dark:hidden"
-							/>
-							<img
-								src="/logos/logo-s-w.webp"
-								alt="Suisuto"
-								className="size-full object-contain hidden dark:block"
+								className="size-full object-contain dark:invert"
 							/>
 						</div>
 						<div className="flex flex-col">
@@ -160,7 +155,7 @@ export function MobileNav({
 							<SheetClose
 								render={
 									<Link
-										href="/collections/atelier"
+										href="/collections/bridal-couture"
 										className="flex items-center justify-between py-3 font-serif text-lg font-normal text-foreground hover:text-primary transition-colors group"
 									/>
 								}
@@ -248,7 +243,7 @@ export function MobileNav({
 						<SheetClose
 							render={
 								<Link
-									href="/collections/atelier"
+									href="/collections/bridal-couture"
 									className="text-[10px] font-mono uppercase tracking-widest text-foreground hover:underline inline-flex items-center gap-1 pt-1"
 								/>
 							}

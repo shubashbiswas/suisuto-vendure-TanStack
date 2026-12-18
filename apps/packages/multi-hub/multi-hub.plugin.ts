@@ -75,6 +75,6 @@ const adminApiExtensions = gql`
         ];
         return config;
     },
-    dashboard: './dashboard',
+    dashboard: './dashboard/index.tsx',
 })
 export class MultiHubPlugin {}

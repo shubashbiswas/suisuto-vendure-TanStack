@@ -8,7 +8,7 @@ export function ArtisanStory() {
 			id="artisan-heritage"
 			className="py-20 md:py-32 bg-secondary/15 border-b border-border/40 relative overflow-hidden"
 		>
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				<div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
 					{/* Left: Brand Manifesto & Heritage Pillars */}
 					<div className="lg:col-span-6 space-y-8">
@@ -55,7 +55,7 @@ export function ArtisanStory() {
 
 						<div className="pt-2">
 							<Button
-								render={<Link href="/collections/atelier" />}
+								render={<Link href="/shop" />}
 								nativeButton={false}
 								size="lg"
 								className="h-12 font-mono text-xs font-medium uppercase tracking-[0.25em] px-8 rounded-none bg-primary text-primary-foreground hover:opacity-90 flex items-center gap-2"

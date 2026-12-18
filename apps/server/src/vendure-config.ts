@@ -13,6 +13,13 @@ import { GraphiqlPlugin } from '@vendure/graphiql-plugin';
 import { GeoIpPlugin } from '@suisuto/vendure-geoip-plugin';
 import { MultiHubPlugin } from '@suisuto/vendure-multi-hub-plugin';
 import { MultiMarketPlugin } from '@suisuto/vendure-multi-market-plugin';
+import { CoutureTailoringPriceStrategy } from './strategies/couture-tailoring-price.strategy';
+import {
+    codPaymentHandler,
+    razorpayPaymentHandler,
+    sslcommerzPaymentHandler,
+    stripePaymentHandler,
+} from './payment-handlers/regional-gateway.handler';
 import 'dotenv/config';
 import path from 'path';
 
@@ -20,6 +27,12 @@ const IS_DEV = process.env.APP_ENV === 'dev';
 // PORT wins because hosting platforms inject it into the environment at runtime, and that
 // must take precedence over any value baked into the .env file at scaffold time.
 const serverPort = +process.env.PORT || +process.env.VENDURE_SERVER_PORT || 3000;
+const storefrontPublicUrl = (
+    process.env.STOREFRONT_PUBLIC_URL ||
+    process.env.VITE_SITE_URL ||
+    (IS_DEV ? 'http://localhost:3001' : 'https://suisuto.com')
+).replace(/\/+$/, '');
+const smtpHost = process.env.SMTP_HOST?.trim();
 
 export const config: VendureConfig = {
     apiOptions: {
@@ -69,7 +82,16 @@ export const config: VendureConfig = {
         password: process.env.DB_PASSWORD,
     },
     paymentOptions: {
-        paymentMethodHandlers: [dummyPaymentHandler],
+        paymentMethodHandlers: [
+            dummyPaymentHandler,
+            stripePaymentHandler,
+            razorpayPaymentHandler,
+            sslcommerzPaymentHandler,
+            codPaymentHandler,
+        ],
+    },
+    orderOptions: {
+        orderItemPriceCalculationStrategy: new CoutureTailoringPriceStrategy(),
     },
     // When adding or altering custom field definitions, the database will
     // need to be updated. See the "Migrations" section in README.md.
@@ -102,6 +124,67 @@ export const config: VendureConfig = {
                 public: false,
                 nullable: true,
                 description: [{ languageCode: LanguageCode.en, value: 'Apparel HS Code for Customs Export' }],
+            },
+            {
+                name: 'leadTimeDays',
+                type: 'int',
+                public: true,
+                nullable: true,
+                defaultValue: 0,
+                description: [{ languageCode: LanguageCode.en, value: 'Production lead time in days (0 = Ready to Ship, >0 = Made to Order)' }],
+            },
+            {
+                name: 'isCustomizable',
+                type: 'boolean',
+                public: true,
+                defaultValue: false,
+                description: [{ languageCode: LanguageCode.en, value: 'Enables custom tailoring measurements on PDP' }],
+            },
+            {
+                name: 'customTailoringFeePercent',
+                type: 'float',
+                public: true,
+                nullable: true,
+                defaultValue: 0,
+                description: [{ languageCode: LanguageCode.en, value: 'Optional percentage surcharge when custom tailoring is selected (0 = complimentary)' }],
+            },
+            {
+                name: 'runwayVideoUrl',
+                type: 'string',
+                public: true,
+                nullable: true,
+                description: [{ languageCode: LanguageCode.en, value: 'Optional MP4/WebM runway motion clip URL for PDP and card hover preview' }],
+            },
+            {
+                name: 'pairedProductSlugs',
+                type: 'string',
+                public: true,
+                nullable: true,
+                description: [{ languageCode: LanguageCode.en, value: 'Comma-separated product slugs for Complete the Look cross-sell' }],
+            },
+        ],
+        OrderLine: [
+            {
+                name: 'sizingMode',
+                type: 'string',
+                public: true,
+                nullable: true,
+                defaultValue: 'standard',
+                description: [{ languageCode: LanguageCode.en, value: 'Sizing mode: standard or custom' }],
+            },
+            {
+                name: 'customMeasurements',
+                type: 'text',
+                public: true,
+                nullable: true,
+                description: [{ languageCode: LanguageCode.en, value: 'JSON custom tailoring measurements (bust, waist, hip, length, blouse style)' }],
+            },
+            {
+                name: 'tailoringNotes',
+                type: 'text',
+                public: true,
+                nullable: true,
+                description: [{ languageCode: LanguageCode.en, value: 'Special fitter or stitching instructions' }],
             },
         ],
         Order: [
@@ -159,31 +242,52 @@ export const config: VendureConfig = {
         ],
     },
     plugins: [
-        GraphiqlPlugin.init(),
+        ...(IS_DEV ? [GraphiqlPlugin.init()] : []),
         AssetServerPlugin.init({
             route: 'assets',
             assetUploadDir: path.join(__dirname, '../static/assets'),
             // For local dev, the correct value for assetUrlPrefix should
             // be guessed correctly, but for production it will usually need
             // to be set manually to match your production url.
-            assetUrlPrefix: process.env.ASSET_URL_PREFIX || (IS_DEV ? undefined : 'https://www.my-shop.com/assets/'),
+            assetUrlPrefix: process.env.ASSET_URL_PREFIX || (IS_DEV ? undefined : 'https://api.suisuto.com/assets/'),
         }),
         DefaultSchedulerPlugin.init(),
         DefaultJobQueuePlugin.init({ useDatabaseForBuffer: true }),
         DefaultSearchPlugin.init({ bufferUpdates: false, indexStockStatus: true }),
         EmailPlugin.init({
-            devMode: true,
-            outputPath: path.join(__dirname, '../static/email/test-emails'),
-            route: 'mailbox',
+            ...(IS_DEV
+                ? {
+                      devMode: true as const,
+                      outputPath: path.join(__dirname, '../static/email/test-emails'),
+                      route: 'mailbox',
+                  }
+                : smtpHost
+                  ? {
+                        transport: {
+                            type: 'smtp' as const,
+                            host: smtpHost,
+                            port: +(process.env.SMTP_PORT || 587),
+                            secure: process.env.SMTP_SECURE === 'true',
+                            ...(process.env.SMTP_USER
+                                ? {
+                                      auth: {
+                                          user: process.env.SMTP_USER,
+                                          pass: process.env.SMTP_PASS || '',
+                                      },
+                                  }
+                                : {}),
+                        },
+                    }
+                  : {
+                        transport: { type: 'none' as const },
+                    }),
             handlers: defaultEmailHandlers,
             templateLoader: new FileBasedTemplateLoader(path.join(__dirname, '../static/email/templates')),
             globalTemplateVars: {
-                // The following variables will change depending on your storefront implementation.
-                // Here we are assuming a storefront running at http://localhost:8080.
-                fromAddress: '"example" <noreply@example.com>',
-                verifyEmailAddressUrl: 'http://localhost:8080/verify',
-                passwordResetUrl: 'http://localhost:8080/password-reset',
-                changeEmailAddressUrl: 'http://localhost:8080/verify-email-address-change'
+                fromAddress: process.env.SMTP_FROM || '"Suisuto Atelier" <noreply@suisuto.com>',
+                verifyEmailAddressUrl: `${storefrontPublicUrl}/verify`,
+                passwordResetUrl: `${storefrontPublicUrl}/reset-password`,
+                changeEmailAddressUrl: `${storefrontPublicUrl}/account/verify-email`,
             },
         }),
         DashboardPlugin.init({

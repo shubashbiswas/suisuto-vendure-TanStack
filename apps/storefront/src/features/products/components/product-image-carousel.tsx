@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from '@/components/storefront-image';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2, Play, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
     PRODUCT_HERO_SIZES,
@@ -15,10 +15,31 @@ interface ProductImageCarouselProps {
         id: string;
         preview: string;
     }>;
+    runwayVideoUrl?: string | null;
 }
 
-export function ProductImageCarousel({ images }: ProductImageCarouselProps) {
+export function ProductImageCarousel({ images, runwayVideoUrl }: ProductImageCarouselProps) {
     const [currentIndex, setCurrentIndex] = useState(0);
+    const [showVideo, setShowVideo] = useState(false);
+    const [lightboxOpen, setLightboxOpen] = useState(false);
+    const [isZoomed, setIsZoomed] = useState(false);
+    const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
+
+    useEffect(() => {
+        if (!lightboxOpen) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setLightboxOpen(false);
+                setIsZoomed(false);
+            } else if (e.key === 'ArrowLeft') {
+                setCurrentIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1));
+            } else if (e.key === 'ArrowRight') {
+                setCurrentIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [lightboxOpen, images.length]);
 
     if (!images || images.length === 0) {
         return (
@@ -38,20 +59,45 @@ export function ProductImageCarousel({ images }: ProductImageCarouselProps) {
 
     return (
         <div className="space-y-4">
-            {/* Main Image */}
-            <div className="relative aspect-square bg-muted rounded-xl overflow-hidden group cursor-crosshair">
-                <Image
-                    src={productDetailImageUrl(images[currentIndex].preview, 1024)}
-                    srcSet={productHeroSrcSet(images[currentIndex].preview)}
-                    alt={`Product image ${currentIndex + 1}`}
-                    fill
-                    className="object-cover hover:scale-105 transition-transform duration-500"
-                    sizes={PRODUCT_HERO_SIZES}
-                    priority={currentIndex === 0}
-                />
+            {/* Main Image or Runway Film */}
+            <div className="relative aspect-[3/4] bg-muted rounded-xl overflow-hidden group cursor-crosshair">
+                {showVideo && runwayVideoUrl ? (
+                    <video
+                        src={runwayVideoUrl}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                        controls
+                        className="w-full h-full object-cover"
+                    />
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setIsZoomed(false);
+                            setLightboxOpen(true);
+                        }}
+                        aria-label="Open high-resolution zoom view"
+                        className="relative block w-full h-full cursor-zoom-in"
+                    >
+                        <Image
+                            src={productDetailImageUrl(images[currentIndex].preview, 1024)}
+                            srcSet={productHeroSrcSet(images[currentIndex].preview)}
+                            alt={`Product image ${currentIndex + 1}`}
+                            fill
+                            className="object-cover hover:scale-105 transition-transform duration-500"
+                            sizes={PRODUCT_HERO_SIZES}
+                            priority={currentIndex === 0}
+                        />
+                        <span className="absolute top-3 right-3 size-9 rounded-full bg-background/80 backdrop-blur-sm border border-border/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-sm">
+                            <Maximize2 className="size-4" />
+                        </span>
+                    </button>
+                )}
 
                 {/* Navigation Arrows */}
-                {images.length > 1 && (
+                {!showVideo && images.length > 1 && (
                     <>
                         <Button
                             variant="ghost"
@@ -73,7 +119,7 @@ export function ProductImageCarousel({ images }: ProductImageCarouselProps) {
                 )}
 
                 {/* Image Counter */}
-                {images.length > 1 && (
+                {!showVideo && images.length > 1 && (
                     <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-background/80 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-medium">
                         {currentIndex + 1} / {images.length}
                     </div>
@@ -81,15 +127,18 @@ export function ProductImageCarousel({ images }: ProductImageCarouselProps) {
             </div>
 
             {/* Thumbnail Grid */}
-            {images.length > 1 && (
+            {(images.length > 1 || Boolean(runwayVideoUrl)) && (
                 <div className="grid grid-cols-4 gap-3">
                     {images.map((image, index) => (
                         <button
                             type="button"
                             key={image.id}
-                            onClick={() => setCurrentIndex(index)}
-                            className={`aspect-square relative rounded-lg overflow-hidden transition-all duration-200 ${
-                                index === currentIndex
+                            onClick={() => {
+                                setShowVideo(false);
+                                setCurrentIndex(index);
+                            }}
+                            className={`aspect-[3/4] relative rounded-lg overflow-hidden transition-all duration-200 ${
+                                !showVideo && index === currentIndex
                                     ? 'ring-2 ring-primary ring-offset-2 scale-105'
                                     : 'ring-1 ring-border hover:ring-muted-foreground opacity-70 hover:opacity-100'
                             }`}
@@ -104,6 +153,116 @@ export function ProductImageCarousel({ images }: ProductImageCarouselProps) {
                             />
                         </button>
                     ))}
+                    {runwayVideoUrl && (
+                        <button
+                            type="button"
+                            onClick={() => setShowVideo(true)}
+                            className={`aspect-[3/4] relative rounded-lg overflow-hidden bg-neutral-950 text-white flex flex-col items-center justify-center gap-1.5 transition-all duration-200 ${
+                                showVideo
+                                    ? 'ring-2 ring-primary ring-offset-2 scale-105'
+                                    : 'ring-1 ring-border hover:ring-muted-foreground opacity-85 hover:opacity-100'
+                            }`}
+                        >
+                            <Play className="size-5 fill-current" />
+                            <span className="text-[9px] font-mono uppercase tracking-widest">
+                                Runway Film
+                            </span>
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {lightboxOpen && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="High-resolution weave inspection"
+                    className="fixed inset-0 z-50 bg-black/95 text-white flex flex-col justify-between p-4 sm:p-6"
+                >
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-mono uppercase tracking-[0.25em] text-white/75">
+                            {currentIndex + 1} / {images.length} · Click image to {isZoomed ? 'reset' : 'inspect weave'}
+                        </span>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setIsZoomed((z) => !z)}
+                                className="text-white hover:bg-white/10 rounded-full"
+                                aria-label={isZoomed ? 'Zoom out' : 'Zoom in'}
+                            >
+                                {isZoomed ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                    setLightboxOpen(false);
+                                    setIsZoomed(false);
+                                }}
+                                className="text-white hover:bg-white/10 rounded-full"
+                                aria-label="Close zoom view"
+                            >
+                                <X className="size-5" />
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div className="relative flex-1 flex items-center justify-center overflow-hidden my-4">
+                        <div
+                            onClick={() => setIsZoomed((z) => !z)}
+                            onMouseMove={(e) => {
+                                if (!isZoomed) return;
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                setZoomOrigin({
+                                    x: ((e.clientX - rect.left) / rect.width) * 100,
+                                    y: ((e.clientY - rect.top) / rect.height) * 100,
+                                });
+                            }}
+                            className={`relative max-h-[82vh] max-w-[90vw] aspect-[3/4] overflow-hidden ${isZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
+                        >
+                            <img
+                                src={productDetailImageUrl(images[currentIndex].preview, 1920)}
+                                alt={`High resolution view ${currentIndex + 1}`}
+                                style={
+                                    isZoomed
+                                        ? {
+                                              transform: 'scale(2.2)',
+                                              transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                                          }
+                                        : undefined
+                                }
+                                className="w-full h-full object-contain transition-transform duration-200"
+                            />
+                        </div>
+
+                        {images.length > 1 && (
+                            <>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={goToPrevious}
+                                    className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/80 text-white rounded-full"
+                                    aria-label="Previous image"
+                                >
+                                    <ChevronLeft className="size-6" />
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={goToNext}
+                                    className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/80 text-white rounded-full"
+                                    aria-label="Next image"
+                                >
+                                    <ChevronRight className="size-6" />
+                                </Button>
+                            </>
+                        )}
+                    </div>
                 </div>
             )}
         </div>

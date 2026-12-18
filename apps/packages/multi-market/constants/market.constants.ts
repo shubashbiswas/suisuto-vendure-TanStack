@@ -5,8 +5,8 @@ export const DEFAULT_MARKET_CODE = 'global';
 export const DEFAULT_GEO_HEADER_KEYS = [
     'x-mock-country',
     'x-suisuto-mock-country',
-    'cf-ipcountry',
     'x-country-code',
+    'cf-ipcountry',
     'x-geo-country',
     'cloudfront-viewer-country',
     'fastly-client-ip-country',

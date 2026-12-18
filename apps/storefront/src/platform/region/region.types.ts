@@ -111,7 +111,7 @@ export const DEFAULT_REGION: MarketRegion = "global";
 
 export const DEFAULT_GLOBAL_REGION: RegionConfig = createRegionConfig({
 	code: "global",
-	token: "global",
+	token: "",
 	name: "Global",
 	currencyCode: "USD",
 	hubName: "Global Direct",

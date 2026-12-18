@@ -41,7 +41,7 @@ export function BdTopRibbon({
 
 	return (
 		<div className="border-b border-border/40 bg-secondary/30 text-foreground text-xs font-sans tracking-wide">
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				<div className="flex items-center justify-between h-10 gap-4">
 					{/* Left: About Us | Contact Us */}
 					<div className="hidden md:flex items-center gap-2.5 text-xs text-muted-foreground shrink-0 font-medium">
@@ -91,7 +91,7 @@ export function BdTopRibbon({
 					{/* Right: Track Order | Call +8801308058580 + Region/Currency */}
 					<div className="flex items-center gap-2 sm:gap-3 shrink-0 text-xs">
 						<Link
-							href="/account/orders"
+							href="/track-order"
 							className="hidden lg:inline-flex hover:text-foreground text-muted-foreground transition-colors uppercase tracking-wider text-[11px] font-medium"
 						>
 							Track Order

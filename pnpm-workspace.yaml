@@ -13,6 +13,6 @@ allowBuilds:
   '@apollo/protobufjs': set this to true or false
   bcrypt: true
   esbuild: true
-  msw: set this to true or false
+  re2: set this to true or false
   sharp: true
 strictDepBuilds: false

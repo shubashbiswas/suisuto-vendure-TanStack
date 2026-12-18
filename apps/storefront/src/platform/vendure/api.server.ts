@@ -131,7 +131,28 @@ export async function executeVendureRequest<T>({
 			PUBLIC_REQUEST_ERROR,
 		);
 	}
-	const result = (await response.json()) as VendureResponse<T>;
+	let result = (await response.json()) as VendureResponse<T>;
+	if (
+		result.errors &&
+		headers[channelHeader] &&
+		result.errors.some(
+			(e) =>
+				(e.extensions as { code?: string } | undefined)?.code === "CHANNEL_NOT_FOUND" ||
+				/no channel with the token/i.test(e.message),
+		)
+	) {
+		const fallbackHeaders = { ...headers };
+		delete fallbackHeaders[channelHeader];
+		const fallbackResponse = await fetch(url, {
+			method: "POST",
+			headers: fallbackHeaders,
+			body: JSON.stringify({ query, variables }),
+		});
+		if (fallbackResponse.ok) {
+			response = fallbackResponse;
+			result = (await fallbackResponse.json()) as VendureResponse<T>;
+		}
+	}
 	if (result.errors) {
 		logAndThrowPublicError(
 			result.errors.map((error) => error.message).join(", "),

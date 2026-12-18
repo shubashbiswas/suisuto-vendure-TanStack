@@ -22,6 +22,7 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TrackOrderRouteImport } from './routes/track-order'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as VerifyPendingRouteImport } from './routes/verify-pending'
 import { Route as WishlistRouteImport } from './routes/wishlist'
@@ -35,6 +36,7 @@ import { Route as RegionResetPasswordRouteImport } from './routes/$region.reset-
 import { Route as RegionSearchRouteImport } from './routes/$region.search'
 import { Route as RegionShopRouteImport } from './routes/$region.shop'
 import { Route as RegionSignInRouteImport } from './routes/$region.sign-in'
+import { Route as RegionTrackOrderRouteImport } from './routes/$region.track-order'
 import { Route as RegionVerifyRouteImport } from './routes/$region.verify'
 import { Route as RegionVerifyPendingRouteImport } from './routes/$region.verify-pending'
 import { Route as RegionWishlistRouteImport } from './routes/$region.wishlist'
@@ -43,14 +45,18 @@ import { Route as AccountOrdersRouteImport } from './routes/account/orders'
 import { Route as AccountProfileRouteImport } from './routes/account/profile'
 import { Route as AccountVerifyEmailRouteImport } from './routes/account/verify-email'
 import { Route as ApiRevalidateRouteImport } from './routes/api.revalidate'
+import { Route as CampaignSlugRouteImport } from './routes/campaign.$slug'
 import { Route as CollectionSlugRouteImport } from './routes/collection.$slug'
 import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as OrderConfirmationCodeRouteImport } from './routes/order-confirmation.$code'
+import { Route as PageSlugRouteImport } from './routes/page.$slug'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as ProductsSlugRouteImport } from './routes/products.$slug'
+import { Route as RegionCampaignSlugRouteImport } from './routes/$region.campaign.$slug'
 import { Route as RegionCollectionSlugRouteImport } from './routes/$region.collection.$slug'
 import { Route as RegionCollectionsSlugRouteImport } from './routes/$region.collections.$slug'
 import { Route as RegionOrderConfirmationCodeRouteImport } from './routes/$region.order-confirmation.$code'
+import { Route as RegionPageSlugRouteImport } from './routes/$region.page.$slug'
 import { Route as RegionProductSlugRouteImport } from './routes/$region.product.$slug'
 import { Route as RegionProductsSlugRouteImport } from './routes/$region.products.$slug'
 import { Route as AccountOrdersIndexRouteImport } from './routes/account/orders.index'
@@ -121,6 +127,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TrackOrderRoute = TrackOrderRouteImport.update({
+  id: '/track-order',
+  path: '/track-order',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VerifyRoute = VerifyRouteImport.update({
   id: '/verify',
   path: '/verify',
@@ -186,6 +197,11 @@ const RegionSignInRoute = RegionSignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => RegionRoute,
 } as any)
+const RegionTrackOrderRoute = RegionTrackOrderRouteImport.update({
+  id: '/track-order',
+  path: '/track-order',
+  getParentRoute: () => RegionRoute,
+} as any)
 const RegionVerifyRoute = RegionVerifyRouteImport.update({
   id: '/verify',
   path: '/verify',
@@ -226,6 +242,11 @@ const ApiRevalidateRoute = ApiRevalidateRouteImport.update({
   path: '/api/revalidate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CampaignSlugRoute = CampaignSlugRouteImport.update({
+  id: '/campaign/$slug',
+  path: '/campaign/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CollectionSlugRoute = CollectionSlugRouteImport.update({
   id: '/collection/$slug',
   path: '/collection/$slug',
@@ -241,6 +262,11 @@ const OrderConfirmationCodeRoute = OrderConfirmationCodeRouteImport.update({
   path: '/order-confirmation/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PageSlugRoute = PageSlugRouteImport.update({
+  id: '/page/$slug',
+  path: '/page/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductSlugRoute = ProductSlugRouteImport.update({
   id: '/product/$slug',
   path: '/product/$slug',
@@ -250,6 +276,11 @@ const ProductsSlugRoute = ProductsSlugRouteImport.update({
   id: '/products/$slug',
   path: '/products/$slug',
   getParentRoute: () => rootRouteImport,
+} as any)
+const RegionCampaignSlugRoute = RegionCampaignSlugRouteImport.update({
+  id: '/campaign/$slug',
+  path: '/campaign/$slug',
+  getParentRoute: () => RegionRoute,
 } as any)
 const RegionCollectionSlugRoute = RegionCollectionSlugRouteImport.update({
   id: '/collection/$slug',
@@ -267,6 +298,11 @@ const RegionOrderConfirmationCodeRoute =
     path: '/order-confirmation/$code',
     getParentRoute: () => RegionRoute,
   } as any)
+const RegionPageSlugRoute = RegionPageSlugRouteImport.update({
+  id: '/page/$slug',
+  path: '/page/$slug',
+  getParentRoute: () => RegionRoute,
+} as any)
 const RegionProductSlugRoute = RegionProductSlugRouteImport.update({
   id: '/product/$slug',
   path: '/product/$slug',
@@ -302,6 +338,7 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/track-order': typeof TrackOrderRoute
   '/verify': typeof VerifyRoute
   '/verify-pending': typeof VerifyPendingRoute
   '/wishlist': typeof WishlistRoute
@@ -314,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/$region/search': typeof RegionSearchRoute
   '/$region/shop': typeof RegionShopRoute
   '/$region/sign-in': typeof RegionSignInRoute
+  '/$region/track-order': typeof RegionTrackOrderRoute
   '/$region/verify': typeof RegionVerifyRoute
   '/$region/verify-pending': typeof RegionVerifyPendingRoute
   '/$region/wishlist': typeof RegionWishlistRoute
@@ -322,15 +360,19 @@ export interface FileRoutesByFullPath {
   '/account/profile': typeof AccountProfileRoute
   '/account/verify-email': typeof AccountVerifyEmailRoute
   '/api/revalidate': typeof ApiRevalidateRoute
+  '/campaign/$slug': typeof CampaignSlugRoute
   '/collection/$slug': typeof CollectionSlugRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/order-confirmation/$code': typeof OrderConfirmationCodeRoute
+  '/page/$slug': typeof PageSlugRoute
   '/product/$slug': typeof ProductSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/$region/': typeof RegionIndexRoute
+  '/$region/campaign/$slug': typeof RegionCampaignSlugRoute
   '/$region/collection/$slug': typeof RegionCollectionSlugRoute
   '/$region/collections/$slug': typeof RegionCollectionsSlugRoute
   '/$region/order-confirmation/$code': typeof RegionOrderConfirmationCodeRoute
+  '/$region/page/$slug': typeof RegionPageSlugRoute
   '/$region/product/$slug': typeof RegionProductSlugRoute
   '/$region/products/$slug': typeof RegionProductsSlugRoute
   '/account/orders/$code': typeof AccountOrdersCodeRoute
@@ -349,6 +391,7 @@ export interface FileRoutesByTo {
   '/shop': typeof ShopRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/track-order': typeof TrackOrderRoute
   '/verify': typeof VerifyRoute
   '/verify-pending': typeof VerifyPendingRoute
   '/wishlist': typeof WishlistRoute
@@ -361,6 +404,7 @@ export interface FileRoutesByTo {
   '/$region/search': typeof RegionSearchRoute
   '/$region/shop': typeof RegionShopRoute
   '/$region/sign-in': typeof RegionSignInRoute
+  '/$region/track-order': typeof RegionTrackOrderRoute
   '/$region/verify': typeof RegionVerifyRoute
   '/$region/verify-pending': typeof RegionVerifyPendingRoute
   '/$region/wishlist': typeof RegionWishlistRoute
@@ -368,15 +412,19 @@ export interface FileRoutesByTo {
   '/account/profile': typeof AccountProfileRoute
   '/account/verify-email': typeof AccountVerifyEmailRoute
   '/api/revalidate': typeof ApiRevalidateRoute
+  '/campaign/$slug': typeof CampaignSlugRoute
   '/collection/$slug': typeof CollectionSlugRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/order-confirmation/$code': typeof OrderConfirmationCodeRoute
+  '/page/$slug': typeof PageSlugRoute
   '/product/$slug': typeof ProductSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/$region': typeof RegionIndexRoute
+  '/$region/campaign/$slug': typeof RegionCampaignSlugRoute
   '/$region/collection/$slug': typeof RegionCollectionSlugRoute
   '/$region/collections/$slug': typeof RegionCollectionsSlugRoute
   '/$region/order-confirmation/$code': typeof RegionOrderConfirmationCodeRoute
+  '/$region/page/$slug': typeof RegionPageSlugRoute
   '/$region/product/$slug': typeof RegionProductSlugRoute
   '/$region/products/$slug': typeof RegionProductsSlugRoute
   '/account/orders/$code': typeof AccountOrdersCodeRoute
@@ -397,6 +445,7 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/track-order': typeof TrackOrderRoute
   '/verify': typeof VerifyRoute
   '/verify-pending': typeof VerifyPendingRoute
   '/wishlist': typeof WishlistRoute
@@ -409,6 +458,7 @@ export interface FileRoutesById {
   '/$region/search': typeof RegionSearchRoute
   '/$region/shop': typeof RegionShopRoute
   '/$region/sign-in': typeof RegionSignInRoute
+  '/$region/track-order': typeof RegionTrackOrderRoute
   '/$region/verify': typeof RegionVerifyRoute
   '/$region/verify-pending': typeof RegionVerifyPendingRoute
   '/$region/wishlist': typeof RegionWishlistRoute
@@ -417,15 +467,19 @@ export interface FileRoutesById {
   '/account/profile': typeof AccountProfileRoute
   '/account/verify-email': typeof AccountVerifyEmailRoute
   '/api/revalidate': typeof ApiRevalidateRoute
+  '/campaign/$slug': typeof CampaignSlugRoute
   '/collection/$slug': typeof CollectionSlugRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/order-confirmation/$code': typeof OrderConfirmationCodeRoute
+  '/page/$slug': typeof PageSlugRoute
   '/product/$slug': typeof ProductSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/$region/': typeof RegionIndexRoute
+  '/$region/campaign/$slug': typeof RegionCampaignSlugRoute
   '/$region/collection/$slug': typeof RegionCollectionSlugRoute
   '/$region/collections/$slug': typeof RegionCollectionsSlugRoute
   '/$region/order-confirmation/$code': typeof RegionOrderConfirmationCodeRoute
+  '/$region/page/$slug': typeof RegionPageSlugRoute
   '/$region/product/$slug': typeof RegionProductSlugRoute
   '/$region/products/$slug': typeof RegionProductsSlugRoute
   '/account/orders/$code': typeof AccountOrdersCodeRoute
@@ -447,6 +501,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/track-order'
     | '/verify'
     | '/verify-pending'
     | '/wishlist'
@@ -459,6 +514,7 @@ export interface FileRouteTypes {
     | '/$region/search'
     | '/$region/shop'
     | '/$region/sign-in'
+    | '/$region/track-order'
     | '/$region/verify'
     | '/$region/verify-pending'
     | '/$region/wishlist'
@@ -467,15 +523,19 @@ export interface FileRouteTypes {
     | '/account/profile'
     | '/account/verify-email'
     | '/api/revalidate'
+    | '/campaign/$slug'
     | '/collection/$slug'
     | '/collections/$slug'
     | '/order-confirmation/$code'
+    | '/page/$slug'
     | '/product/$slug'
     | '/products/$slug'
     | '/$region/'
+    | '/$region/campaign/$slug'
     | '/$region/collection/$slug'
     | '/$region/collections/$slug'
     | '/$region/order-confirmation/$code'
+    | '/$region/page/$slug'
     | '/$region/product/$slug'
     | '/$region/products/$slug'
     | '/account/orders/$code'
@@ -494,6 +554,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/track-order'
     | '/verify'
     | '/verify-pending'
     | '/wishlist'
@@ -506,6 +567,7 @@ export interface FileRouteTypes {
     | '/$region/search'
     | '/$region/shop'
     | '/$region/sign-in'
+    | '/$region/track-order'
     | '/$region/verify'
     | '/$region/verify-pending'
     | '/$region/wishlist'
@@ -513,15 +575,19 @@ export interface FileRouteTypes {
     | '/account/profile'
     | '/account/verify-email'
     | '/api/revalidate'
+    | '/campaign/$slug'
     | '/collection/$slug'
     | '/collections/$slug'
     | '/order-confirmation/$code'
+    | '/page/$slug'
     | '/product/$slug'
     | '/products/$slug'
     | '/$region'
+    | '/$region/campaign/$slug'
     | '/$region/collection/$slug'
     | '/$region/collections/$slug'
     | '/$region/order-confirmation/$code'
+    | '/$region/page/$slug'
     | '/$region/product/$slug'
     | '/$region/products/$slug'
     | '/account/orders/$code'
@@ -541,6 +607,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/track-order'
     | '/verify'
     | '/verify-pending'
     | '/wishlist'
@@ -553,6 +620,7 @@ export interface FileRouteTypes {
     | '/$region/search'
     | '/$region/shop'
     | '/$region/sign-in'
+    | '/$region/track-order'
     | '/$region/verify'
     | '/$region/verify-pending'
     | '/$region/wishlist'
@@ -561,15 +629,19 @@ export interface FileRouteTypes {
     | '/account/profile'
     | '/account/verify-email'
     | '/api/revalidate'
+    | '/campaign/$slug'
     | '/collection/$slug'
     | '/collections/$slug'
     | '/order-confirmation/$code'
+    | '/page/$slug'
     | '/product/$slug'
     | '/products/$slug'
     | '/$region/'
+    | '/$region/campaign/$slug'
     | '/$region/collection/$slug'
     | '/$region/collections/$slug'
     | '/$region/order-confirmation/$code'
+    | '/$region/page/$slug'
     | '/$region/product/$slug'
     | '/$region/products/$slug'
     | '/account/orders/$code'
@@ -590,13 +662,16 @@ export interface RootRouteChildren {
   ShopRoute: typeof ShopRoute
   SignInRoute: typeof SignInRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TrackOrderRoute: typeof TrackOrderRoute
   VerifyRoute: typeof VerifyRoute
   VerifyPendingRoute: typeof VerifyPendingRoute
   WishlistRoute: typeof WishlistRoute
   ApiRevalidateRoute: typeof ApiRevalidateRoute
+  CampaignSlugRoute: typeof CampaignSlugRoute
   CollectionSlugRoute: typeof CollectionSlugRoute
   CollectionsSlugRoute: typeof CollectionsSlugRoute
   OrderConfirmationCodeRoute: typeof OrderConfirmationCodeRoute
+  PageSlugRoute: typeof PageSlugRoute
   ProductSlugRoute: typeof ProductSlugRoute
   ProductsSlugRoute: typeof ProductsSlugRoute
 }
@@ -694,6 +769,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/track-order': {
+      id: '/track-order'
+      path: '/track-order'
+      fullPath: '/track-order'
+      preLoaderRoute: typeof TrackOrderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verify': {
       id: '/verify'
       path: '/verify'
@@ -785,6 +867,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegionSignInRouteImport
       parentRoute: typeof RegionRoute
     }
+    '/$region/track-order': {
+      id: '/$region/track-order'
+      path: '/track-order'
+      fullPath: '/$region/track-order'
+      preLoaderRoute: typeof RegionTrackOrderRouteImport
+      parentRoute: typeof RegionRoute
+    }
     '/$region/verify': {
       id: '/$region/verify'
       path: '/verify'
@@ -841,6 +930,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRevalidateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/campaign/$slug': {
+      id: '/campaign/$slug'
+      path: '/campaign/$slug'
+      fullPath: '/campaign/$slug'
+      preLoaderRoute: typeof CampaignSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/collection/$slug': {
       id: '/collection/$slug'
       path: '/collection/$slug'
@@ -862,6 +958,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrderConfirmationCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/page/$slug': {
+      id: '/page/$slug'
+      path: '/page/$slug'
+      fullPath: '/page/$slug'
+      preLoaderRoute: typeof PageSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/product/$slug': {
       id: '/product/$slug'
       path: '/product/$slug'
@@ -875,6 +978,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/products/$slug'
       preLoaderRoute: typeof ProductsSlugRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/$region/campaign/$slug': {
+      id: '/$region/campaign/$slug'
+      path: '/campaign/$slug'
+      fullPath: '/$region/campaign/$slug'
+      preLoaderRoute: typeof RegionCampaignSlugRouteImport
+      parentRoute: typeof RegionRoute
     }
     '/$region/collection/$slug': {
       id: '/$region/collection/$slug'
@@ -895,6 +1005,13 @@ declare module '@tanstack/react-router' {
       path: '/order-confirmation/$code'
       fullPath: '/$region/order-confirmation/$code'
       preLoaderRoute: typeof RegionOrderConfirmationCodeRouteImport
+      parentRoute: typeof RegionRoute
+    }
+    '/$region/page/$slug': {
+      id: '/$region/page/$slug'
+      path: '/page/$slug'
+      fullPath: '/$region/page/$slug'
+      preLoaderRoute: typeof RegionPageSlugRouteImport
       parentRoute: typeof RegionRoute
     }
     '/$region/product/$slug': {
@@ -938,13 +1055,16 @@ interface RegionRouteChildren {
   RegionSearchRoute: typeof RegionSearchRoute
   RegionShopRoute: typeof RegionShopRoute
   RegionSignInRoute: typeof RegionSignInRoute
+  RegionTrackOrderRoute: typeof RegionTrackOrderRoute
   RegionVerifyRoute: typeof RegionVerifyRoute
   RegionVerifyPendingRoute: typeof RegionVerifyPendingRoute
   RegionWishlistRoute: typeof RegionWishlistRoute
   RegionIndexRoute: typeof RegionIndexRoute
+  RegionCampaignSlugRoute: typeof RegionCampaignSlugRoute
   RegionCollectionSlugRoute: typeof RegionCollectionSlugRoute
   RegionCollectionsSlugRoute: typeof RegionCollectionsSlugRoute
   RegionOrderConfirmationCodeRoute: typeof RegionOrderConfirmationCodeRoute
+  RegionPageSlugRoute: typeof RegionPageSlugRoute
   RegionProductSlugRoute: typeof RegionProductSlugRoute
   RegionProductsSlugRoute: typeof RegionProductsSlugRoute
 }
@@ -959,13 +1079,16 @@ const RegionRouteChildren: RegionRouteChildren = {
   RegionSearchRoute: RegionSearchRoute,
   RegionShopRoute: RegionShopRoute,
   RegionSignInRoute: RegionSignInRoute,
+  RegionTrackOrderRoute: RegionTrackOrderRoute,
   RegionVerifyRoute: RegionVerifyRoute,
   RegionVerifyPendingRoute: RegionVerifyPendingRoute,
   RegionWishlistRoute: RegionWishlistRoute,
   RegionIndexRoute: RegionIndexRoute,
+  RegionCampaignSlugRoute: RegionCampaignSlugRoute,
   RegionCollectionSlugRoute: RegionCollectionSlugRoute,
   RegionCollectionsSlugRoute: RegionCollectionsSlugRoute,
   RegionOrderConfirmationCodeRoute: RegionOrderConfirmationCodeRoute,
+  RegionPageSlugRoute: RegionPageSlugRoute,
   RegionProductSlugRoute: RegionProductSlugRoute,
   RegionProductsSlugRoute: RegionProductsSlugRoute,
 }
@@ -1018,13 +1141,16 @@ const rootRouteChildren: RootRouteChildren = {
   ShopRoute: ShopRoute,
   SignInRoute: SignInRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TrackOrderRoute: TrackOrderRoute,
   VerifyRoute: VerifyRoute,
   VerifyPendingRoute: VerifyPendingRoute,
   WishlistRoute: WishlistRoute,
   ApiRevalidateRoute: ApiRevalidateRoute,
+  CampaignSlugRoute: CampaignSlugRoute,
   CollectionSlugRoute: CollectionSlugRoute,
   CollectionsSlugRoute: CollectionsSlugRoute,
   OrderConfirmationCodeRoute: OrderConfirmationCodeRoute,
+  PageSlugRoute: PageSlugRoute,
   ProductSlugRoute: ProductSlugRoute,
   ProductsSlugRoute: ProductsSlugRoute,
 }

@@ -6,9 +6,9 @@ export const Route = createFileRoute("/$region")({
 	loader: async ({ params }) => {
 		const regionParam = params.region.trim().toLowerCase();
 
-		// Guard against static asset or system route pollution
+		// Guard against static asset, hash-fragment, or system route pollution
 		if (
-			regionParam.includes(".") ||
+			!/^[a-z0-9-]+$/.test(regionParam) ||
 			regionParam.startsWith("_") ||
 			regionParam === "api"
 		) {

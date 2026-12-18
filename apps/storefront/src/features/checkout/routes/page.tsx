@@ -7,7 +7,7 @@ export default function CheckoutPage({data}: {data: Awaited<ReturnType<typeof ge
     const t = useTranslations('Checkout');
     const {activeOrder, addresses, countries, shippingMethods, paymentMethods, isGuest} = data;
     return (
-        <div className="container mx-auto px-4 py-8">
+        <div className="container mx-auto px-3 sm:px-5 lg:px-6 py-8">
             <h1 className="text-3xl font-bold mb-8">{t('pageTitle')}</h1>
             <CheckoutProvider
                 order={activeOrder}

@@ -1,4 +1,4 @@
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,6 +25,27 @@ interface FacetFiltersProps {
 	searchParams: CatalogSearchParams;
 }
 
+const PALETTE_SWATCH_COLORS: Record<string, string> = {
+	"alabaster & gold": "linear-gradient(135deg, #f5f0e6 50%, #d4af37 50%)",
+	"crimson sindoor": "#9e1b32",
+	"emerald zari": "#0f5e42",
+	"indigo noir": "#1b263b",
+	"royal ochre": "#c68b2c",
+	"raw terracotta": "#b65d41",
+	"dusty rose": "#c98a92",
+};
+
+function getSwatchBackground(name: string): string | null {
+	const key = name.trim().toLowerCase();
+	if (PALETTE_SWATCH_COLORS[key]) return PALETTE_SWATCH_COLORS[key];
+	if (key.includes("gold")) return "#d4af37";
+	if (key.includes("crimson") || key.includes("red")) return "#9e1b32";
+	if (key.includes("emerald") || key.includes("green")) return "#0f5e42";
+	if (key.includes("indigo") || key.includes("navy") || key.includes("noir")) return "#1b263b";
+	if (key.includes("rose") || key.includes("pink")) return "#c98a92";
+	return null;
+}
+
 function FilterContent({
 	facetGroups,
 	selectedFacets,
@@ -46,6 +67,14 @@ function FilterContent({
 	hasActiveFilters: boolean;
 }) {
 	const t = useTranslations("Filters");
+	const selectedFacetLabels = selectedFacets.map((id) => {
+		for (const group of Object.values(facetGroups)) {
+			const match = group.values.find((v) => v.id === id);
+			if (match) return { id, name: match.name };
+		}
+		return { id, name: `Filter #${id}` };
+	});
+
 	return (
 		<div className="space-y-6">
 			<div className="flex items-center justify-between pb-3 border-b border-border/60">
@@ -67,7 +96,28 @@ function FilterContent({
 				)}
 			</div>
 
-			{Object.entries(facetGroups).map(([facetName, facet]) => (
+			{selectedFacetLabels.length > 0 && (
+				<div className="flex flex-wrap gap-1.5 pb-2">
+					{selectedFacetLabels.map((chip) => (
+						<button
+							key={chip.id}
+							type="button"
+							onClick={() => toggleFacet(chip.id)}
+							className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-secondary/70 hover:bg-secondary text-[10px] font-mono uppercase tracking-wider text-foreground border border-border/60 transition-colors cursor-pointer"
+						>
+							<span>{chip.name}</span>
+							<X className="size-3 text-muted-foreground" />
+						</button>
+					))}
+				</div>
+			)}
+
+			{Object.entries(facetGroups).map(([facetName, facet]) => {
+				const isPaletteGroup =
+					facetName.toLowerCase().includes("palette") ||
+					facetName.toLowerCase().includes("color");
+
+				return (
 				<Collapsible key={facet.id} defaultOpen className="border-b border-border/40 pb-4">
 					<div className="space-y-3">
 						<CollapsibleTrigger className="flex w-full items-center justify-between py-1 text-xs font-mono uppercase tracking-[0.2em] font-medium text-foreground hover:text-primary transition-colors">
@@ -78,8 +128,9 @@ function FilterContent({
 							<div className="space-y-2.5 pt-1">
 								{facet.values.map((value) => {
 									const isChecked = selectedFacets.includes(value.id);
+									const swatchBg = isPaletteGroup ? getSwatchBackground(value.name) : null;
 									return (
-										<div key={value.id} className="flex items-center justify-between group cursor-pointer" onClick={() => toggleFacet(value.id)}>
+										<div key={value.id} className="flex items-center justify-between group">
 											<div className="flex items-center space-x-2.5">
 												<Checkbox
 													id={`filter-${value.id}`}
@@ -87,6 +138,13 @@ function FilterContent({
 													onCheckedChange={() => toggleFacet(value.id)}
 													className="rounded-none border-border/80 data-[state=checked]:bg-foreground data-[state=checked]:text-background"
 												/>
+												{swatchBg && (
+													<span
+														aria-hidden="true"
+														className="size-3.5 rounded-full border border-border/80 shrink-0 shadow-2xs"
+														style={{ background: swatchBg }}
+													/>
+												)}
 												<Label
 													htmlFor={`filter-${value.id}`}
 													className="text-xs font-sans font-normal cursor-pointer text-muted-foreground group-hover:text-foreground transition-colors"
@@ -104,7 +162,8 @@ function FilterContent({
 						</CollapsibleContent>
 					</div>
 				</Collapsible>
-			))}
+				);
+			})}
 		</div>
 	);
 }

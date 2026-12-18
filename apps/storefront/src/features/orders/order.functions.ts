@@ -14,6 +14,18 @@ import { queryOnServer } from "@/platform/vendure/api.server";
 
 export const ORDERS_PER_PAGE = 10;
 
+export const lookupOrderByCode = createServerFn({ method: "GET" })
+	.middleware([noStoreMiddleware])
+	.validator(z.object({ code: z.string().trim().min(1).max(128) }))
+	.handler(async ({ data }) => {
+		const result = await queryOnServer(
+			GetOrderByCodeQuery,
+			{ code: data.code },
+			{ useAuthToken: true },
+		);
+		return result.data.orderByCode ?? null;
+	});
+
 export const getOrderConfirmation = createServerFn({ method: "GET" })
 	.middleware([noStoreMiddleware])
 	.validator(z.object({ code: z.string().trim().min(1).max(128) }))

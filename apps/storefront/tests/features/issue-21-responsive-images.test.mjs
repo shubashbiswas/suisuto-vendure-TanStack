@@ -19,35 +19,31 @@ import {
  * the storefront and is deliberately independent of the `sizes` strings under
  * test, so a layout change that is not mirrored in a `sizes` hint fails here.
  */
-const TAILWIND_BREAKPOINTS = [640, 768, 1024, 1280, 1536];
-const CONTAINER_PADDING = 32;
-
 function containerContentWidth(viewport) {
-    let maxWidth = viewport;
-    for (const breakpoint of TAILWIND_BREAKPOINTS) {
-        if (viewport >= breakpoint) maxWidth = breakpoint;
-    }
-    return Math.min(viewport, maxWidth) - CONTAINER_PADDING;
+    const padding = viewport >= 1024 ? 48 : viewport >= 640 ? 40 : 24;
+    return viewport - padding;
 }
 
-/** `grid-cols-1 lg:grid-cols-4 gap-8` shell, products in `lg:col-span-3`. */
+/** `grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)]` shell. */
 function catalogColumnWidth(viewport) {
     const content = containerContentWidth(viewport);
     if (viewport < 1024) return content;
-    return (3 * (content - 3 * 32)) / 4 + 2 * 32;
+    if (viewport < 1280) return content - 260 - 24;
+    return content - 280 - 32;
 }
 
-/** `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6` inside the catalog column. */
+/** `grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-6` inside the catalog column. */
 function gridCardWidth(viewport) {
-    const columns = viewport >= 1024 ? 3 : viewport >= 640 ? 2 : 1;
-    return (catalogColumnWidth(viewport) - 24 * (columns - 1)) / columns;
+    const columns = viewport >= 1280 ? 4 : viewport >= 1024 ? 3 : 2;
+    const gap = viewport >= 1024 ? 24 : viewport >= 640 ? 16 : 12;
+    return (catalogColumnWidth(viewport) - gap * (columns - 1)) / columns;
 }
 
-/** `basis-full sm:basis-1/2 lg:basis-1/3 xl:basis-1/4` with a `pl-2 md:pl-4` gutter. */
+/** `basis-full sm:basis-1/2 lg:basis-1/3 xl:basis-1/4 2xl:basis-1/5` with a `pl-4 md:pl-6` gutter. */
 function carouselCardWidth(viewport) {
     const content = containerContentWidth(viewport);
-    const gutter = viewport >= 768 ? 16 : 8;
-    const slides = viewport >= 1280 ? 4 : viewport >= 1024 ? 3 : viewport >= 640 ? 2 : 1;
+    const gutter = viewport >= 768 ? 24 : 16;
+    const slides = viewport >= 1536 ? 5 : viewport >= 1280 ? 4 : viewport >= 1024 ? 3 : viewport >= 640 ? 2 : 1;
     return (content + gutter) / slides - gutter;
 }
 
@@ -177,10 +173,10 @@ test('no consecutive candidate is more than 40% wider than the one below it', ()
 });
 
 test('the reported PageSpeed cases no longer over-download', () => {
-    // Mobile: 412px viewport at 1.75x, previously 800px for a ~665px need.
-    assert.equal(selectedCandidate(PRODUCT_CARD_IMAGE_WIDTHS, PRODUCT_GRID_CARD_SIZES, 412, 1.75), 720);
-    // Desktop: 1350px viewport at 1x, previously 480px for a ~294px need.
-    assert.equal(selectedCandidate(PRODUCT_CARD_IMAGE_WIDTHS, PRODUCT_GRID_CARD_SIZES, 1350, 1), 320);
+    // Mobile 2-col: 412px viewport -> ~188px card * 1.75x = ~329px -> 400w.
+    assert.equal(selectedCandidate(PRODUCT_CARD_IMAGE_WIDTHS, PRODUCT_GRID_CARD_SIZES, 412, 1.75), 400);
+    // Desktop 4-col: 1350px viewport at 1x -> ~230px card -> 240w.
+    assert.equal(selectedCandidate(PRODUCT_CARD_IMAGE_WIDTHS, PRODUCT_GRID_CARD_SIZES, 1350, 1), 240);
 });
 
 test('card srcset keeps the WebP transform and pairs each candidate with its width', () => {
@@ -206,7 +202,7 @@ test('transform parameters are appended to previews that already carry a query',
 test('detail srcsets are generated for both the hero and the thumbnails', () => {
     const hero = productHeroSrcSet('https://cdn.example/preview.jpg');
     assert.equal(hero.split(', ').length, PRODUCT_HERO_IMAGE_WIDTHS.length);
-    assert.ok(hero.endsWith('w=1440&h=1440&mode=crop 1440w'));
+    assert.ok(hero.endsWith('w=1920&h=1920&mode=crop 1920w'));
 
     const thumbnails = productThumbnailSrcSet('https://cdn.example/preview.jpg');
     assert.equal(thumbnails.split(', ').length, PRODUCT_THUMBNAIL_IMAGE_WIDTHS.length);

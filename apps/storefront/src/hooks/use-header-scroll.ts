@@ -29,9 +29,9 @@ export interface HeaderScrollState {
  */
 export function useHeaderScroll(options: HeaderScrollOptions = {}): HeaderScrollState {
 	const {
-		compactThreshold = 40,
-		hideThreshold = 100,
-		deltaThreshold = 8,
+		compactThreshold = 72,
+		hideThreshold = 200,
+		deltaThreshold = 10,
 	} = options;
 
 	const [state, setState] = useState<HeaderScrollState>({
@@ -42,6 +42,8 @@ export function useHeaderScroll(options: HeaderScrollOptions = {}): HeaderScroll
 	});
 
 	const lastScrollYRef = useRef(0);
+	const anchorScrollYRef = useRef(0);
+	const lastMotionDirRef = useRef<"up" | "down">("up");
 	const lastStateRef = useRef(state);
 	lastStateRef.current = state;
 
@@ -49,59 +51,76 @@ export function useHeaderScroll(options: HeaderScrollOptions = {}): HeaderScroll
 		if (typeof window === "undefined") return;
 
 		let rafId: number | null = null;
+		const exitCompactThreshold = Math.max(0, compactThreshold - 24);
+
+		const updateScrollState = () => {
+			rafId = null;
+
+			const currentScrollY = Math.max(0, window.scrollY);
+			const prevScrollY = lastScrollYRef.current;
+			const frameDelta = currentScrollY - prevScrollY;
+
+			// Hysteresis prevents rapid toggling around the compact threshold
+			let isScrolled = lastStateRef.current.isScrolled;
+			if (!isScrolled && currentScrollY > compactThreshold) {
+				isScrolled = true;
+			} else if (isScrolled && currentScrollY < exitCompactThreshold) {
+				isScrolled = false;
+			}
+
+			let isVisible = lastStateRef.current.isVisible;
+			let scrollDirection = lastStateRef.current.scrollDirection;
+
+			if (currentScrollY <= hideThreshold) {
+				isVisible = true;
+				scrollDirection = "up";
+				anchorScrollYRef.current = currentScrollY;
+				lastMotionDirRef.current = "up";
+			} else if (frameDelta !== 0) {
+				const motionDir: "up" | "down" = frameDelta > 0 ? "down" : "up";
+				if (motionDir !== lastMotionDirRef.current) {
+					anchorScrollYRef.current = prevScrollY;
+					lastMotionDirRef.current = motionDir;
+				}
+
+				const travel = currentScrollY - anchorScrollYRef.current;
+				if (motionDir === "down" && travel >= deltaThreshold) {
+					isVisible = false;
+					scrollDirection = "down";
+					anchorScrollYRef.current = currentScrollY;
+				} else if (motionDir === "up" && -travel >= deltaThreshold) {
+					isVisible = true;
+					scrollDirection = "up";
+					anchorScrollYRef.current = currentScrollY;
+				}
+			}
+
+			lastScrollYRef.current = currentScrollY;
+
+			if (
+				lastStateRef.current.isScrolled !== isScrolled ||
+				lastStateRef.current.isVisible !== isVisible ||
+				lastStateRef.current.scrollDirection !== scrollDirection
+			) {
+				setState({
+					isScrolled,
+					isVisible,
+					scrollDirection,
+					scrollY: currentScrollY,
+				});
+			}
+		};
 
 		const handleScroll = () => {
 			if (rafId !== null) return;
-
-			rafId = window.requestAnimationFrame(() => {
-				rafId = null;
-
-				const currentScrollY = Math.max(0, window.scrollY);
-				const prevScrollY = lastScrollYRef.current;
-				const delta = currentScrollY - prevScrollY;
-
-				// Determine whether compact mode is active
-				const isScrolled = currentScrollY > compactThreshold;
-
-				let isVisible = lastStateRef.current.isVisible;
-				let scrollDirection = lastStateRef.current.scrollDirection;
-
-				// At or near top: always fully visible
-				if (currentScrollY <= compactThreshold) {
-					isVisible = true;
-					scrollDirection = "up";
-				} else if (Math.abs(delta) >= deltaThreshold) {
-					if (delta > 0 && currentScrollY > hideThreshold) {
-						// Scrolling DOWN: hide header to maximize screen real estate
-						isVisible = false;
-						scrollDirection = "down";
-					} else if (delta < 0) {
-						// Scrolling UP: reveal compact header for instant interaction
-						isVisible = true;
-						scrollDirection = "up";
-					}
-				}
-
-				// Only trigger React re-render if meaningful state has changed
-				if (
-					lastStateRef.current.isScrolled !== isScrolled ||
-					lastStateRef.current.isVisible !== isVisible ||
-					lastStateRef.current.scrollDirection !== scrollDirection
-				) {
-					setState({
-						isScrolled,
-						isVisible,
-						scrollDirection,
-						scrollY: currentScrollY,
-					});
-				}
-
-				lastScrollYRef.current = currentScrollY;
-			});
+			rafId = window.requestAnimationFrame(updateScrollState);
 		};
 
-		// Initial check
-		handleScroll();
+		lastScrollYRef.current = Math.max(0, window.scrollY);
+		anchorScrollYRef.current = lastScrollYRef.current;
+		if (lastScrollYRef.current > 0) {
+			updateScrollState();
+		}
 
 		window.addEventListener("scroll", handleScroll, { passive: true });
 		return () => {

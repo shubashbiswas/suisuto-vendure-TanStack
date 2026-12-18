@@ -1,6 +1,6 @@
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
-import {Check, ShoppingBag, ClipboardList} from 'lucide-react';
+import {Check, ShoppingBag, ClipboardList, Printer, Truck} from 'lucide-react';
 import { Link } from '@/platform/tanstack/navigation';
 import Image from '@/components/storefront-image';
 import {Separator} from '@/components/ui/separator';
@@ -12,7 +12,7 @@ export function OrderConfirmation({order}: {order: Awaited<ReturnType<typeof get
     const t = useTranslations('OrderConfirmation');
 
     return (
-        <div className="container mx-auto px-4 py-16">
+        <div className="container mx-auto px-3 sm:px-5 lg:px-6 py-12">
             <div className="max-w-3xl mx-auto">
                 <div className="text-center mb-10">
                     <div className="flex justify-center mb-6">
@@ -96,7 +96,26 @@ export function OrderConfirmation({order}: {order: Awaited<ReturnType<typeof get
                     </Card>
                 )}
 
-                <div className="flex flex-col sm:flex-row gap-3">
+                {order.fulfillments && order.fulfillments.length > 0 && (
+                    <Card className="mb-8">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-base">
+                                <Truck className="h-4 w-4" />
+                                <span>Fulfillment &amp; Tracking ({order.fulfillments.length})</span>
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-2 text-sm">
+                            {order.fulfillments.map((f, idx) => (
+                                <div key={f.id} className="flex items-center justify-between border-b border-border/40 pb-2 last:border-b-0 last:pb-0">
+                                    <span>Shipment {idx + 1} · {f.method} ({f.state})</span>
+                                    <span className="font-mono text-xs">{f.trackingCode || 'Pending'}</span>
+                                </div>
+                            ))}
+                        </CardContent>
+                    </Card>
+                )}
+
+                <div className="flex flex-col sm:flex-row gap-3 print:hidden">
                     <Button nativeButton={false} render={<Link to="/" />} className="flex-1" size="lg">
                         <ShoppingBag className="mr-2 h-4 w-4" />
                         {t('continueShopping')}
@@ -104,6 +123,10 @@ export function OrderConfirmation({order}: {order: Awaited<ReturnType<typeof get
                     <Button nativeButton={false} render={<Link to="/account/orders" search={{page: 1}} />} variant="outline" className="flex-1" size="lg">
                         <ClipboardList className="mr-2 h-4 w-4" />
                         {t('viewOrders')}
+                    </Button>
+                    <Button type="button" variant="outline" size="lg" onClick={() => window.print()}>
+                        <Printer className="mr-2 h-4 w-4" />
+                        Print Receipt
                     </Button>
                 </div>
             </div>

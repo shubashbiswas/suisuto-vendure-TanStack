@@ -29,11 +29,36 @@ export const geoIpAdminApiSchema: any = gql`
         metadata: CountryMetadata
     }
 
+    type GeoIpServiceConfig {
+        enabled: Boolean!
+        proxyHeadersEnabled: Boolean!
+        cloudflareHeaderEnabled: Boolean!
+        maxmindEnabled: Boolean!
+        fallbackApiEnabled: Boolean!
+        ipWhoIsEnabled: Boolean!
+        ipApiComEnabled: Boolean!
+        cacheEnabled: Boolean!
+        headerEnrichmentEnabled: Boolean!
+    }
+
+    input UpdateGeoIpServiceConfigInput {
+        enabled: Boolean
+        proxyHeadersEnabled: Boolean
+        cloudflareHeaderEnabled: Boolean
+        maxmindEnabled: Boolean
+        fallbackApiEnabled: Boolean
+        ipWhoIsEnabled: Boolean
+        ipApiComEnabled: Boolean
+        cacheEnabled: Boolean
+        headerEnrichmentEnabled: Boolean
+    }
+
     type GeoIpStats {
         cacheEntriesCount: Int!
         maxmindLoaded: Boolean!
         maxmindDbPath: String
         fallbackApiEnabled: Boolean!
+        serviceConfig: GeoIpServiceConfig!
         totalLookups: Int!
         cacheHits: Int!
         tier0Hits: Int!
@@ -58,6 +83,7 @@ export const geoIpAdminApiSchema: any = gql`
     extend type Query {
         testGeoIpResolution(ip: String!): GeoIpResolutionResult!
         geoIpStats: GeoIpStats!
+        geoIpServiceConfig: GeoIpServiceConfig!
         countryMetadata(code: String!): CountryMetadata
         allCountryMetadata: [CountryMetadata!]!
     }
@@ -65,5 +91,7 @@ export const geoIpAdminApiSchema: any = gql`
     extend type Mutation {
         flushGeoIpCache: FlushGeoIpCacheResult!
         updateMaxMindDatabase(licenseKey: String, customUrl: String): UpdateMaxMindDatabaseResult!
+        updateGeoIpServiceConfig(input: UpdateGeoIpServiceConfigInput!): GeoIpServiceConfig!
+        resetGeoIpServiceConfig: GeoIpServiceConfig!
     }
 `;

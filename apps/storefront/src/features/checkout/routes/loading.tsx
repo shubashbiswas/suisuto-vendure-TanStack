@@ -2,7 +2,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function CheckoutLoading() {
     return (
-        <div className="container mx-auto px-4 py-8">
+        <div className="container mx-auto px-3 sm:px-5 lg:px-6 py-8">
             <Skeleton className="h-9 w-32 mb-8" />
 
             <div className="grid lg:grid-cols-3 gap-8">

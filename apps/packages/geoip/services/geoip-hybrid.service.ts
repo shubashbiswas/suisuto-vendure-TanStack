@@ -1,12 +1,55 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, OnApplicationBootstrap, Optional } from '@nestjs/common';
+import {
+    Permission,
+    RequestContext,
+    SettingsStoreScopes,
+    SettingsStoreService,
+} from '@vendure/core';
 import * as fs from 'fs';
 import maxmind, { CountryResponse, Reader } from 'maxmind';
-import { GEOIP_OPTIONS, GeoIpPluginOptions } from '../types/geoip.types';
+import {
+    GEOIP_OPTIONS,
+    GeoIpPluginOptions,
+    GeoIpServiceConfigUpdate,
+    GeoIpServiceToggles,
+} from '../types/geoip.types';
 import {
     CountryMetadata,
     COUNTRY_METADATA_REGISTRY,
     getCountryMetadata,
 } from '../constants/country-metadata';
+
+export const GEOIP_SETTINGS_NAMESPACE = 'geoip';
+export const GEOIP_SERVICE_CONFIG_FIELD = 'serviceConfig';
+export const GEOIP_SETTINGS_KEY = `${GEOIP_SETTINGS_NAMESPACE}.${GEOIP_SERVICE_CONFIG_FIELD}`;
+
+const DEFAULT_SERVICE_TOGGLES: GeoIpServiceToggles = {
+    enabled: true,
+    proxyHeadersEnabled: true,
+    cloudflareHeaderEnabled: true,
+    maxmindEnabled: true,
+    fallbackApiEnabled: true,
+    ipWhoIsEnabled: true,
+    ipApiComEnabled: true,
+    cacheEnabled: true,
+    headerEnrichmentEnabled: true,
+};
+
+function sanitizeServiceToggles(
+    base: GeoIpServiceToggles,
+    overrides?: Partial<GeoIpServiceToggles> | null
+): GeoIpServiceToggles {
+    if (!overrides || typeof overrides !== 'object') {
+        return { ...base };
+    }
+    const next: GeoIpServiceToggles = { ...base };
+    (Object.keys(DEFAULT_SERVICE_TOGGLES) as Array<keyof GeoIpServiceToggles>).forEach(key => {
+        if (typeof overrides[key] === 'boolean') {
+            next[key] = overrides[key] as boolean;
+        }
+    });
+    return next;
+}
 
 export interface CacheEntry {
     country: string | null;
@@ -34,6 +77,7 @@ export interface GeoIpStats {
     maxmindLoaded: boolean;
     maxmindDbPath: string | null;
     fallbackApiEnabled: boolean;
+    serviceConfig: GeoIpServiceToggles;
     totalLookups: number;
     cacheHits: number;
     tier0Hits: number;
@@ -97,7 +141,7 @@ export function isValidIsoCountry(code: string | null | undefined): boolean {
 }
 
 @Injectable()
-export class GeoIpHybridService {
+export class GeoIpHybridService implements OnApplicationBootstrap {
     private maxmindReader: Reader<CountryResponse> | null = null;
     private maxmindInitPromise: Promise<Reader<CountryResponse> | null> | null = null;
     private loadedDbPath: string | null = null;
@@ -105,9 +149,10 @@ export class GeoIpHybridService {
     private readonly cacheTtlMs: number;
     private readonly failureTtlMs = 5 * 60 * 1000; // 5 mins for failed lookups
     private readonly maxCacheSize = 10000;
-    private readonly fallbackApiEnabled: boolean;
     private readonly customDbPath?: string;
     private readonly allowMockHeaders: boolean;
+    private readonly defaultServiceConfig: GeoIpServiceToggles;
+    private serviceConfig: GeoIpServiceToggles;
 
     // Telemetry & metrics counters
     private totalLookups = 0;
@@ -119,14 +164,94 @@ export class GeoIpHybridService {
     constructor(
         @Optional()
         @Inject(GEOIP_OPTIONS)
-        private options?: GeoIpPluginOptions
+        private options?: GeoIpPluginOptions,
+        @Optional()
+        private settingsStoreService?: SettingsStoreService
     ) {
         this.cacheTtlMs = options?.cacheTtlMs ?? 24 * 60 * 60 * 1000; // 24 hours
-        this.fallbackApiEnabled = options?.fallbackApiEnabled ?? true;
         this.customDbPath = options?.dbPath;
         this.allowMockHeaders =
             options?.allowMockHeaders ??
             (process.env.APP_ENV !== 'production' && process.env.NODE_ENV !== 'production');
+        this.defaultServiceConfig = sanitizeServiceToggles(DEFAULT_SERVICE_TOGGLES, options);
+        this.serviceConfig = { ...this.defaultServiceConfig };
+    }
+
+    async onApplicationBootstrap(): Promise<void> {
+        if (!this.settingsStoreService) {
+            return;
+        }
+        try {
+            this.ensureSettingsFieldRegistered();
+            const stored = await this.settingsStoreService.get<Partial<GeoIpServiceToggles>>(
+                RequestContext.empty(),
+                GEOIP_SETTINGS_KEY
+            );
+            if (stored && typeof stored === 'object') {
+                this.serviceConfig = sanitizeServiceToggles(this.defaultServiceConfig, stored);
+            }
+        } catch {
+            // Keep configured defaults if SettingsStore is unavailable during bootstrap
+        }
+    }
+
+    private ensureSettingsFieldRegistered(): void {
+        if (!this.settingsStoreService) {
+            return;
+        }
+        if (!this.settingsStoreService.getFieldDefinition(GEOIP_SETTINGS_KEY)) {
+            this.settingsStoreService.register({
+                namespace: GEOIP_SETTINGS_NAMESPACE,
+                fields: [
+                    {
+                        name: GEOIP_SERVICE_CONFIG_FIELD,
+                        scope: SettingsStoreScopes.global,
+                        requiresPermission: Permission.SuperAdmin,
+                    },
+                ],
+            });
+        }
+    }
+
+    getServiceConfig(): GeoIpServiceToggles {
+        return { ...this.serviceConfig };
+    }
+
+    async updateServiceConfig(
+        input: GeoIpServiceConfigUpdate,
+        ctx?: RequestContext
+    ): Promise<GeoIpServiceToggles> {
+        this.serviceConfig = sanitizeServiceToggles(this.serviceConfig, input);
+        if (this.settingsStoreService) {
+            try {
+                this.ensureSettingsFieldRegistered();
+                await this.settingsStoreService.set(
+                    ctx ?? RequestContext.empty(),
+                    GEOIP_SETTINGS_KEY,
+                    this.serviceConfig
+                );
+            } catch {
+                // In-memory runtime update still succeeds even if persistence fails
+            }
+        }
+        return this.getServiceConfig();
+    }
+
+    async resetServiceConfig(ctx?: RequestContext): Promise<GeoIpServiceToggles> {
+        this.serviceConfig = { ...this.defaultServiceConfig };
+        if (this.settingsStoreService) {
+            try {
+                this.ensureSettingsFieldRegistered();
+                await this.settingsStoreService.set(
+                    ctx ?? RequestContext.empty(),
+                    GEOIP_SETTINGS_KEY,
+                    {}
+                );
+            } catch {
+                // Ignore persistence errors
+            }
+        }
+        return this.getServiceConfig();
     }
 
     /**
@@ -147,7 +272,7 @@ export class GeoIpHybridService {
      * Resolves country ISO code from an incoming Express / Web / Node request.
      */
     async resolveCountry(req: unknown): Promise<string | null> {
-        if (!req || typeof req !== 'object') {
+        if (!this.serviceConfig.enabled || !req || typeof req !== 'object') {
             return null;
         }
 
@@ -176,20 +301,26 @@ export class GeoIpHybridService {
         }
 
         // 2. Check Proxy Headers (CF-IPCountry, X-Country-Code, X-Vercel-IP-Country, etc.)
-        const proxyCandidates = [
-            'cf-ipcountry',
-            'x-country-code',
-            'x-geo-country',
-            'x-vercel-ip-country',
-            'cloudfront-viewer-country',
-            'fastly-client-ip-country',
-        ];
+        if (this.serviceConfig.proxyHeadersEnabled) {
+            const customHeader = this.options?.headerName?.toLowerCase();
+            const proxyCandidates = [
+                ...(this.serviceConfig.cloudflareHeaderEnabled ? ['cf-ipcountry'] : []),
+                ...(customHeader && customHeader !== 'cf-ipcountry' && customHeader !== 'x-country-code'
+                    ? [customHeader]
+                    : []),
+                'x-country-code',
+                'x-geo-country',
+                'x-vercel-ip-country',
+                'cloudfront-viewer-country',
+                'fastly-client-ip-country',
+            ];
 
-        for (const h of proxyCandidates) {
-            const val = getHeader(h);
-            if (isValidIsoCountry(val)) {
-                this.tier0Hits++;
-                return (val as string).trim().toUpperCase();
+            for (const h of proxyCandidates) {
+                const val = getHeader(h);
+                if (isValidIsoCountry(val)) {
+                    this.tier0Hits++;
+                    return (val as string).trim().toUpperCase();
+                }
             }
         }
 
@@ -200,25 +331,33 @@ export class GeoIpHybridService {
         }
 
         // 4. Check Cache
-        const cached = this.cache.get(clientIp);
-        if (cached) {
-            if (Date.now() < cached.expiresAt) {
-                this.cacheHits++;
-                return cached.country;
+        if (this.serviceConfig.cacheEnabled) {
+            const cached = this.cache.get(clientIp);
+            if (cached) {
+                if (Date.now() < cached.expiresAt) {
+                    this.cacheHits++;
+                    return cached.country;
+                }
+                this.cache.delete(clientIp);
             }
-            this.cache.delete(clientIp);
         }
 
         let country: string | null = null;
 
         // 5. Tier 1: Local MaxMind MMDB Lookup
-        country = await this.lookupMaxMind(clientIp);
-        if (country) {
-            this.tier1Hits++;
+        if (this.serviceConfig.maxmindEnabled) {
+            country = await this.lookupMaxMind(clientIp);
+            if (country) {
+                this.tier1Hits++;
+            }
         }
 
         // 6. Tier 2: Remote IP-API Fallback
-        if (!country && this.fallbackApiEnabled) {
+        if (
+            !country &&
+            this.serviceConfig.fallbackApiEnabled &&
+            (this.serviceConfig.ipWhoIsEnabled || this.serviceConfig.ipApiComEnabled)
+        ) {
             country = await this.lookupRemoteApi(clientIp);
             if (country) {
                 this.tier2Hits++;
@@ -226,15 +365,17 @@ export class GeoIpHybridService {
         }
 
         // 7. Store in Cache
-        if (this.cache.size >= this.maxCacheSize) {
-            const oldestKey = this.cache.keys().next().value;
-            if (oldestKey) this.cache.delete(oldestKey);
-        }
+        if (this.serviceConfig.cacheEnabled) {
+            if (this.cache.size >= this.maxCacheSize) {
+                const oldestKey = this.cache.keys().next().value;
+                if (oldestKey) this.cache.delete(oldestKey);
+            }
 
-        this.cache.set(clientIp, {
-            country,
-            expiresAt: Date.now() + (country ? this.cacheTtlMs : this.failureTtlMs),
-        });
+            this.cache.set(clientIp, {
+                country,
+                expiresAt: Date.now() + (country ? this.cacheTtlMs : this.failureTtlMs),
+            });
+        }
 
         return country;
     }
@@ -245,6 +386,26 @@ export class GeoIpHybridService {
     async testResolution(ip: string): Promise<GeoIpResolutionResult> {
         const start = performance.now();
         const clean = (ip || '').trim();
+
+        if (!this.serviceConfig.enabled) {
+            const latencyMs = Number((performance.now() - start).toFixed(2));
+            return {
+                ip: clean,
+                isPrivate: isPrivateOrLocalIp(clean),
+                detectedCountry: null,
+                countryName: 'GeoIP Engine Disabled',
+                marketCode: 'global',
+                urlPrefix: '/',
+                atelier: 'Global Direct',
+                hubCode: 'DUAL_HUB',
+                currency: 'USD $',
+                tierUsed: 'Disabled (Master Switch Off)',
+                latencyMs,
+                cached: false,
+                metadata: null,
+            };
+        }
+
         const isPrivate = isPrivateOrLocalIp(clean);
 
         if (isPrivate) {
@@ -267,48 +428,66 @@ export class GeoIpHybridService {
         }
 
         // Check if already in cache
-        const cached = this.cache.get(clean);
-        if (cached && Date.now() < cached.expiresAt) {
-            const latencyMs = Number((performance.now() - start).toFixed(2));
-            const iso = cached.country;
-            const richMetadata = this.getCountryMetadata(iso);
-            const meta = getDynamicCountryRouting(iso, richMetadata);
-            return {
-                ip: clean,
-                isPrivate: false,
-                detectedCountry: iso,
-                countryName: richMetadata?.countryName || meta.name || (iso || 'Unknown'),
-                marketCode: meta.market,
-                urlPrefix: meta.urlPrefix,
-                atelier: meta.atelier,
-                hubCode: meta.hub,
-                currency: meta.currency,
-                tierUsed: 'Cache: In-Memory LRU (24h TTL)',
-                latencyMs,
-                cached: true,
-                metadata: richMetadata,
-            };
+        if (this.serviceConfig.cacheEnabled) {
+            const cached = this.cache.get(clean);
+            if (cached && Date.now() < cached.expiresAt) {
+                const latencyMs = Number((performance.now() - start).toFixed(2));
+                const iso = cached.country;
+                const richMetadata = this.getCountryMetadata(iso);
+                const meta = getDynamicCountryRouting(iso, richMetadata);
+                return {
+                    ip: clean,
+                    isPrivate: false,
+                    detectedCountry: iso,
+                    countryName: richMetadata?.countryName || meta.name || (iso || 'Unknown'),
+                    marketCode: meta.market,
+                    urlPrefix: meta.urlPrefix,
+                    atelier: meta.atelier,
+                    hubCode: meta.hub,
+                    currency: meta.currency,
+                    tierUsed: 'Cache: In-Memory LRU (24h TTL)',
+                    latencyMs,
+                    cached: true,
+                    metadata: richMetadata,
+                };
+            }
         }
 
+        let iso: string | null = null;
+        let tierUsed = 'Unresolved (All active tiers missed or disabled)';
+
         // Tier 1: Local MaxMind
-        let iso = await this.lookupMaxMind(clean);
-        let tierUsed = 'Tier 1: MaxMind MMDB (Local Binary)';
+        if (this.serviceConfig.maxmindEnabled) {
+            iso = await this.lookupMaxMind(clean);
+            if (iso) {
+                tierUsed = 'Tier 1: MaxMind MMDB (Local Binary)';
+            }
+        }
 
         // Tier 2: Remote Fallback
-        if (!iso && this.fallbackApiEnabled) {
-            iso = await this.lookupRemoteApi(clean);
-            tierUsed = 'Tier 2: Public IP-API Remote Fallback';
+        if (
+            !iso &&
+            this.serviceConfig.fallbackApiEnabled &&
+            (this.serviceConfig.ipWhoIsEnabled || this.serviceConfig.ipApiComEnabled)
+        ) {
+            const remoteResult = await this.lookupRemoteApiWithProvider(clean);
+            if (remoteResult.country) {
+                iso = remoteResult.country;
+                tierUsed = `Tier 2: Remote Fallback (${remoteResult.provider})`;
+            }
         }
 
         // Cache the result
-        if (this.cache.size >= this.maxCacheSize) {
-            const oldest = this.cache.keys().next().value;
-            if (oldest) this.cache.delete(oldest);
+        if (this.serviceConfig.cacheEnabled) {
+            if (this.cache.size >= this.maxCacheSize) {
+                const oldest = this.cache.keys().next().value;
+                if (oldest) this.cache.delete(oldest);
+            }
+            this.cache.set(clean, {
+                country: iso,
+                expiresAt: Date.now() + (iso ? this.cacheTtlMs : this.failureTtlMs),
+            });
         }
-        this.cache.set(clean, {
-            country: iso,
-            expiresAt: Date.now() + (iso ? this.cacheTtlMs : this.failureTtlMs),
-        });
 
         const latencyMs = Number((performance.now() - start).toFixed(2));
         const richMetadata = this.getCountryMetadata(iso);
@@ -356,7 +535,8 @@ export class GeoIpHybridService {
             cacheEntriesCount: this.cache.size,
             maxmindLoaded: this.maxmindReader !== null || (dbPath !== null && fs.existsSync(dbPath)),
             maxmindDbPath: dbPath,
-            fallbackApiEnabled: this.fallbackApiEnabled,
+            fallbackApiEnabled: this.serviceConfig.fallbackApiEnabled,
+            serviceConfig: this.getServiceConfig(),
             totalLookups: this.totalLookups,
             cacheHits: this.cacheHits,
             tier0Hits: this.tier0Hits,
@@ -473,48 +653,69 @@ export class GeoIpHybridService {
      * Tier 2: Remote IP-API fallback.
      */
     async lookupRemoteApi(ip: string): Promise<string | null> {
+        const result = await this.lookupRemoteApiWithProvider(ip);
+        return result.country;
+    }
+
+    private async lookupRemoteApiWithProvider(
+        ip: string
+    ): Promise<{ country: string | null; provider: string | null }> {
+        if (!this.serviceConfig.fallbackApiEnabled) {
+            return { country: null, provider: null };
+        }
+
         // Service 1: ipwho.is (fast, free, IPv4/IPv6, zero API key)
-        try {
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 2000);
-            const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
-                signal: controller.signal,
-                headers: { Accept: 'application/json' },
-            });
-            clearTimeout(timeout);
-            if (res.ok) {
-                const data = (await res.json()) as any;
-                if (data?.success && isValidIsoCountry(data?.country_code)) {
-                    return String(data.country_code).trim().toUpperCase();
+        if (this.serviceConfig.ipWhoIsEnabled) {
+            try {
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 2000);
+                const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
+                    signal: controller.signal,
+                    headers: { Accept: 'application/json' },
+                });
+                clearTimeout(timeout);
+                if (res.ok) {
+                    const data = (await res.json()) as any;
+                    if (data?.success && isValidIsoCountry(data?.country_code)) {
+                        return {
+                            country: String(data.country_code).trim().toUpperCase(),
+                            provider: 'ipwho.is',
+                        };
+                    }
                 }
+            } catch {
+                // Fallback to service 2
             }
-        } catch {
-            // Fallback to service 2
         }
 
         // Service 2: ip-api.com (fallback)
-        try {
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 2000);
-            const res = await fetch(
-                `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,countryCode`,
-                {
-                    signal: controller.signal,
-                    headers: { Accept: 'application/json' },
+        if (this.serviceConfig.ipApiComEnabled) {
+            try {
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 2000);
+                const res = await fetch(
+                    `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,countryCode`,
+                    {
+                        signal: controller.signal,
+                        headers: { Accept: 'application/json' },
+                    }
+                );
+                clearTimeout(timeout);
+                if (res.ok) {
+                    const data = (await res.json()) as any;
+                    if (data?.status === 'success' && isValidIsoCountry(data?.countryCode)) {
+                        return {
+                            country: String(data.countryCode).trim().toUpperCase(),
+                            provider: 'ip-api.com',
+                        };
+                    }
                 }
-            );
-            clearTimeout(timeout);
-            if (res.ok) {
-                const data = (await res.json()) as any;
-                if (data?.status === 'success' && isValidIsoCountry(data?.countryCode)) {
-                    return String(data.countryCode).trim().toUpperCase();
-                }
+            } catch {
+                // Failed
             }
-        } catch {
-            // Failed
         }
 
-        return null;
+        return { country: null, provider: null };
     }
 
     /**

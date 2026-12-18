@@ -38,7 +38,7 @@ import { MarketEvent } from './events/market.event';
         schema: marketAdminApiSchema,
         resolvers: [MarketAdminResolver],
     },
-    dashboard: './dashboard',
+    dashboard: './dashboard/index.tsx',
 })
 export class MultiMarketPlugin implements OnApplicationBootstrap {
     static options: MultiMarketPluginOptions = {};

@@ -5,7 +5,13 @@ import {Button} from '@/components/ui/button';
 import {Label} from '@/components/ui/label';
 import {RadioGroup, RadioGroupItem} from '@/components/ui/radio-group';
 import {Separator} from '@/components/ui/separator';
-import {ShoppingBag, CheckCircle2} from 'lucide-react';
+import {ShoppingBag, CheckCircle2, Clock, Scissors, Sparkles} from 'lucide-react';
+import { CustomTailoringDrawer } from '@/features/products/components/custom-tailoring-drawer';
+import {
+    formatMeasurementsSummary,
+    type CustomTailoringSelection,
+} from '@/lib/tailoring';
+import { VideoStylingModal } from '@/features/products/components/video-styling-modal';
 import {addToCart} from '@/features/products/add-to-cart.functions';
 import {getLowestVariantPrice, getSelectedOptionNames} from '@/features/products/product-options';
 import {triggerCartDrawer} from '@/features/cart/context/cart-drawer-context';
@@ -55,6 +61,11 @@ interface ProductInfoProps {
             originHub?: string | null;
             fabricCareGuide?: string | null;
             modelSpecs?: string | null;
+            leadTimeDays?: number | null;
+            isCustomizable?: boolean | null;
+            customTailoringFeePercent?: number | null;
+            runwayVideoUrl?: string | null;
+            pairedProductSlugs?: string | null;
         } | null;
     };
     searchParams: { [key: string]: string | string[] | undefined };
@@ -68,6 +79,7 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
     const currentSearchParams = useSearchParams();
     const [isPending, startTransition] = useTransition();
     const [isAdded, setIsAdded] = useState(false);
+    const [tailoringSelection, setTailoringSelection] = useState<CustomTailoringSelection | null>(null);
     const isSubmitting = useRef(false);
     const addProductToCart = useServerFn(addToCart);
 
@@ -135,7 +147,25 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
 
         startTransition(async () => {
             try {
-                const result = await addProductToCart({data: {variantId: selectedVariant.id, quantity: 1}});
+                const result = await addProductToCart({
+                    data: {
+                        variantId: selectedVariant.id,
+                        quantity: 1,
+                        ...(tailoringSelection
+                            ? {
+                                  customFields: {
+                                      sizingMode: 'custom' as const,
+                                      customMeasurements: JSON.stringify(tailoringSelection.measurements),
+                                      ...(tailoringSelection.tailoringNotes
+                                          ? { tailoringNotes: tailoringSelection.tailoringNotes }
+                                          : {}),
+                                  },
+                              }
+                            : {
+                                  customFields: { sizingMode: 'standard' as const },
+                              }),
+                    },
+                });
 
 				if (result.success) {
 					// Re-run route loaders so the navbar cart count picks up the new order state
@@ -159,11 +189,21 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
 		});
 	};
 
-	const isInStock = selectedVariant && selectedVariant.stockLevel !== 'OUT_OF_STOCK';
-	const canAddToCart = selectedVariant && isInStock;
-
 	const selectedOptionNames = getSelectedOptionNames(product.optionGroups, selectedOptions);
 	const lowestVariantPrice = getLowestVariantPrice(product.variants);
+	const isInStock = selectedVariant && selectedVariant.stockLevel !== 'OUT_OF_STOCK';
+	const canAddToCart = selectedVariant && isInStock;
+	const leadTimeDays = Number(product.customFields?.leadTimeDays ?? 0);
+	const isMadeToOrder = leadTimeDays > 0;
+	const tailoringFeePercent = Math.max(0, Number(product.customFields?.customTailoringFeePercent ?? 0));
+	const baseDisplayPrice = selectedVariant?.priceWithTax ?? lowestVariantPrice ?? 0;
+	const effectivePriceWithTailoring =
+		tailoringSelection && tailoringFeePercent > 0
+			? baseDisplayPrice + Math.round((baseDisplayPrice * tailoringFeePercent) / 100)
+			: baseDisplayPrice;
+	const tailoringSummary = tailoringSelection
+		? formatMeasurementsSummary(JSON.stringify(tailoringSelection.measurements))
+		: null;
 
 	// One label and icon for both purchase actions, so they never disagree.
 	const purchaseIcon = isAdded
@@ -189,10 +229,37 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
 				<h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-foreground leading-[1.12]">
 					{product.name}
 				</h1>
+				<div className="flex flex-wrap items-center gap-2 pt-1">
+					<span
+						className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-mono uppercase tracking-[0.18em] border ${
+							isMadeToOrder
+								? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
+								: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+						}`}
+					>
+						<Clock className="size-3" />
+						{isMadeToOrder
+							? `Made to Order · ${leadTimeDays} Days Crafting`
+							: 'Ready to Ship · 24h Express Dispatch'}
+					</span>
+					{product.customFields?.isCustomizable && (
+						<span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-mono uppercase tracking-[0.18em] border border-border/70 bg-secondary/40 text-foreground">
+							<Scissors className="size-3" />
+							<span>Custom Tailoring Available</span>
+						</span>
+					)}
+				</div>
 				{selectedVariant && (
-					<p className="font-sans text-2xl md:text-3xl text-foreground font-semibold mt-2">
-						<Price value={selectedVariant.priceWithTax} currencyCode={currencyCode}/>
-					</p>
+					<div className="flex items-baseline gap-2.5 mt-2">
+						<p className="font-sans text-2xl md:text-3xl text-foreground font-semibold">
+							<Price value={effectivePriceWithTailoring} currencyCode={currencyCode}/>
+						</p>
+						{tailoringSelection && tailoringFeePercent > 0 && (
+							<span className="text-[11px] font-mono text-muted-foreground">
+								(includes +{tailoringFeePercent}% bespoke tailoring)
+							</span>
+						)}
+					</div>
 				)}
 				<p className="text-[11px] font-sans text-muted-foreground tracking-wide">
 					Includes all applicable regional taxes. Complimentary express worldwide shipping on orders over $250.
@@ -260,6 +327,42 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
                 </div>
             )}
 
+            {/* Size Guide & Custom Tailoring Controls */}
+            <div className="space-y-3">
+                <CustomTailoringDrawer
+                    isCustomizable={product.customFields?.isCustomizable}
+                    feePercent={product.customFields?.customTailoringFeePercent}
+                    selection={tailoringSelection}
+                    onSaveSelection={setTailoringSelection}
+                    onClearSelection={() => setTailoringSelection(null)}
+                />
+                {tailoringSelection && (
+                    <div className="flex items-start justify-between gap-3 p-3 border border-primary/40 bg-primary/5 text-xs">
+                        <div className="space-y-0.5">
+                            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary font-semibold flex items-center gap-1.5">
+                                <Sparkles className="size-3" />
+                                <span>Custom Tailored Measurements Attached</span>
+                            </p>
+                            {tailoringSummary && (
+                                <p className="text-muted-foreground">{tailoringSummary}</p>
+                            )}
+                            {tailoringSelection.tailoringNotes && (
+                                <p className="text-muted-foreground italic">
+                                    Note: {tailoringSelection.tailoringNotes}
+                                </p>
+                            )}
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setTailoringSelection(null)}
+                            className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground underline cursor-pointer shrink-0"
+                        >
+                            Remove
+                        </button>
+                    </div>
+                )}
+            </div>
+
             {/* Stock Status */}
             {selectedVariant && (
                 <div className="text-sm">
@@ -277,8 +380,8 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
                 </div>
             )}
 
-            {/* Add to Cart Button & Wishlist. Hidden below lg, where the mobile purchase bar takes over. */}
-            <div className="hidden lg:block pt-2">
+            {/* Add to Cart Button, Wishlist & Bridal Concierge. Hidden below lg, where the mobile purchase bar takes over. */}
+            <div className="hidden lg:block pt-2 space-y-3">
                 <div className="flex items-center gap-3">
                     <Button
                         size="lg"
@@ -303,6 +406,12 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
                         className="h-13 px-5 rounded-none"
                     />
                 </div>
+                <VideoStylingModal productName={product.name} />
+            </div>
+
+            {/* Mobile Video Styling CTA */}
+            <div className="lg:hidden">
+                <VideoStylingModal productName={product.name} />
             </div>
 
             {/* SKU */}

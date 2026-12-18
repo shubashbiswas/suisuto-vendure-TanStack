@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
 import { Globe } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { setCatalogLanguage } from "@/platform/i18n/catalog-language.functions";
+import { useRouter } from "@/platform/tanstack/navigation";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -29,6 +32,8 @@ export function LanguagePicker({
 	activeRegion = "global",
 	availableRegions,
 }: LanguagePickerProps) {
+	const router = useRouter();
+	const persistLanguage = useServerFn(setCatalogLanguage);
 	// Initialize with active region's language or default to 'en'
 	const activeMarket = availableRegions?.find(
 		(r) => r.code === activeRegion || r.token === activeRegion,
@@ -54,14 +59,15 @@ export function LanguagePicker({
 	const activeLang =
 		LANGUAGES.find((l) => l.code === selectedCode) || LANGUAGES[0];
 
-	const handleSelectLanguage = (code: string) => {
+	const handleSelectLanguage = async (code: SupportedLanguageCode) => {
 		setSelectedCode(code);
 		if (typeof window !== "undefined") {
 			try {
 				localStorage.setItem("suisuto_language", code);
-				document.cookie = `suisuto_language=${code};path=/;max-age=31536000`;
 			} catch {}
 		}
+		await persistLanguage({ data: { languageCode: code } });
+		await router.invalidate();
 	};
 
 	return (

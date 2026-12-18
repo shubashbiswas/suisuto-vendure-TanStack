@@ -20,7 +20,7 @@ export function FeaturedProducts({
 				products={products}
 				currencyCode={currencyCode}
 			/>
-			<div className="container mx-auto px-4 -mt-8 mb-16">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6 -mt-8 mb-16">
 				<div className="flex justify-center">
 					<Link
 						href="/search"

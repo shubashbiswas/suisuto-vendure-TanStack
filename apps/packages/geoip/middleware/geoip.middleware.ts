@@ -15,33 +15,60 @@ export interface MiddlewareRequest {
  * downstream plugins, resolvers, and storefront SSR loaders receive it.
  */
 export function createGeoIpMiddleware(
-    serviceOrOptions?: GeoIpHybridService | GeoIpPluginOptions
+    serviceOrOptions?:
+        | GeoIpHybridService
+        | GeoIpPluginOptions
+        | (() => GeoIpHybridService | null),
+    fallbackOptions?: GeoIpPluginOptions
 ) {
-    const service =
-        serviceOrOptions instanceof GeoIpHybridService
-            ? serviceOrOptions
-            : new GeoIpHybridService(serviceOrOptions);
+    let fallbackService: GeoIpHybridService | null =
+        serviceOrOptions instanceof GeoIpHybridService ? serviceOrOptions : null;
 
-    const headerName =
-        (serviceOrOptions as GeoIpPluginOptions)?.headerName?.toLowerCase() ||
-        'x-country-code';
+    const resolveService = (): GeoIpHybridService => {
+        if (typeof serviceOrOptions === 'function') {
+            const active = serviceOrOptions();
+            if (active) return active;
+        }
+        if (!fallbackService) {
+            const opts =
+                typeof serviceOrOptions === 'function'
+                    ? fallbackOptions
+                    : (serviceOrOptions as GeoIpPluginOptions | undefined);
+            fallbackService = new GeoIpHybridService(opts);
+        }
+        return fallbackService;
+    };
+
+    const resolvedOptions =
+        typeof serviceOrOptions === 'function'
+            ? fallbackOptions
+            : serviceOrOptions instanceof GeoIpHybridService
+            ? undefined
+            : (serviceOrOptions as GeoIpPluginOptions | undefined);
+
+    const headerName = resolvedOptions?.headerName?.toLowerCase() || 'x-country-code';
 
     return async (req: MiddlewareRequest, _res: any, next: (err?: any) => void) => {
         try {
-            // Check if country header is already present from edge (e.g. Cloudflare)
-            let country = req.headers[headerName] || req.headers['cf-ipcountry'] || null;
+            const service = resolveService();
+            const serviceConfig = service.getServiceConfig();
 
-            if (!country) {
-                country = await service.resolveCountry(req);
+            if (!serviceConfig.enabled) {
+                next();
+                return;
             }
+
+            const country = await service.resolveCountry(req);
 
             if (country) {
                 const cleanCountry = String(country).trim().toUpperCase();
                 req.headers[headerName] = cleanCountry;
                 req.headers['x-country-code'] = cleanCountry;
 
-                // Enrich with Phase 2 Extended Geo-Metadata
-                const meta = service.getCountryMetadata(cleanCountry);
+                // Enrich with Phase 2 Extended Geo-Metadata if enabled
+                const meta = serviceConfig.headerEnrichmentEnabled
+                    ? service.getCountryMetadata(cleanCountry)
+                    : null;
                 if (meta) {
                     req.headers['x-country-currency'] = meta.currencyCode;
                     req.headers['x-country-dial-code'] = meta.callingCode;

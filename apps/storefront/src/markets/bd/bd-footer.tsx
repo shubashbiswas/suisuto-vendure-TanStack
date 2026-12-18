@@ -16,7 +16,7 @@ export function BdFooter({
 		<footer className="border-t border-border/70 bg-secondary/15 text-foreground mt-auto">
 			{/* Value Proposition Strip */}
 			<div className="border-b border-border/50 bg-background/60 py-6">
-				<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+				<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 					<div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-left">
 						<div className="flex items-center gap-3">
 							<div className="size-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
@@ -59,7 +59,7 @@ export function BdFooter({
 			</div>
 
 			{/* Infinity Mega Mall 4-Column Footer Menus */}
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8 py-16">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6 py-16">
 				<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
 					{/* Col 1: Who We Are */}
 					<div className="lg:col-span-4 space-y-4">
@@ -68,12 +68,7 @@ export function BdFooter({
 								<img
 									src="/logos/logo-s-b.webp"
 									alt="Suisuto"
-									className="size-full object-contain dark:hidden"
-								/>
-								<img
-									src="/logos/logo-s-w.webp"
-									alt="Suisuto"
-									className="size-full object-contain hidden dark:block"
+									className="size-full object-contain dark:invert"
 								/>
 							</div>
 							<span className="font-serif text-2xl font-bold tracking-[0.2em]">

@@ -62,11 +62,36 @@ interface TestResult {
     metadata?: CountryMetadata | null;
 }
 
+interface GeoIpServiceConfig {
+    enabled: boolean;
+    proxyHeadersEnabled: boolean;
+    cloudflareHeaderEnabled: boolean;
+    maxmindEnabled: boolean;
+    fallbackApiEnabled: boolean;
+    ipWhoIsEnabled: boolean;
+    ipApiComEnabled: boolean;
+    cacheEnabled: boolean;
+    headerEnrichmentEnabled: boolean;
+}
+
+const DEFAULT_SERVICE_CONFIG: GeoIpServiceConfig = {
+    enabled: true,
+    proxyHeadersEnabled: true,
+    cloudflareHeaderEnabled: true,
+    maxmindEnabled: true,
+    fallbackApiEnabled: true,
+    ipWhoIsEnabled: true,
+    ipApiComEnabled: true,
+    cacheEnabled: true,
+    headerEnrichmentEnabled: true,
+};
+
 interface GeoIpStats {
     cacheEntriesCount: number;
     maxmindLoaded: boolean;
     maxmindDbPath: string | null;
     fallbackApiEnabled: boolean;
+    serviceConfig?: GeoIpServiceConfig;
     totalLookups: number;
     cacheHits: number;
     tier0Hits: number;
@@ -144,6 +169,18 @@ const TEST_GEOIP_RESOLUTION_QUERY = `
     }
 `;
 
+const SERVICE_CONFIG_FIELDS = `
+    enabled
+    proxyHeadersEnabled
+    cloudflareHeaderEnabled
+    maxmindEnabled
+    fallbackApiEnabled
+    ipWhoIsEnabled
+    ipApiComEnabled
+    cacheEnabled
+    headerEnrichmentEnabled
+`;
+
 const GET_GEOIP_STATS_QUERY = `
     query GetGeoIpStats {
         geoIpStats {
@@ -151,11 +188,30 @@ const GET_GEOIP_STATS_QUERY = `
             maxmindLoaded
             maxmindDbPath
             fallbackApiEnabled
+            serviceConfig {
+                ${SERVICE_CONFIG_FIELDS}
+            }
             totalLookups
             cacheHits
             tier0Hits
             tier1Hits
             tier2Hits
+        }
+    }
+`;
+
+const UPDATE_GEOIP_SERVICE_CONFIG_MUTATION = `
+    mutation UpdateGeoIpServiceConfig($input: UpdateGeoIpServiceConfigInput!) {
+        updateGeoIpServiceConfig(input: $input) {
+            ${SERVICE_CONFIG_FIELDS}
+        }
+    }
+`;
+
+const RESET_GEOIP_SERVICE_CONFIG_MUTATION = `
+    mutation ResetGeoIpServiceConfig {
+        resetGeoIpServiceConfig {
+            ${SERVICE_CONFIG_FIELDS}
         }
     }
 `;
@@ -211,12 +267,15 @@ export const GeoIpControlPage: React.FC = () => {
         maxmindLoaded: false,
         maxmindDbPath: null,
         fallbackApiEnabled: true,
+        serviceConfig: DEFAULT_SERVICE_CONFIG,
         totalLookups: 0,
         cacheHits: 0,
         tier0Hits: 0,
         tier1Hits: 0,
         tier2Hits: 0,
     });
+    const [serviceConfig, setServiceConfig] = useState<GeoIpServiceConfig>(DEFAULT_SERVICE_CONFIG);
+    const [savingToggleKey, setSavingToggleKey] = useState<string | null>(null);
     const [metadataList, setMetadataList] = useState<CountryMetadata[]>([]);
     const [registrySearch, setRegistrySearch] = useState('');
     const [isLoadingStats, setIsLoadingStats] = useState(false);
@@ -258,6 +317,9 @@ export const GeoIpControlPage: React.FC = () => {
             const data = await executeGql(GET_GEOIP_STATS_QUERY);
             if (data?.geoIpStats) {
                 setStats(data.geoIpStats);
+                if (data.geoIpStats.serviceConfig) {
+                    setServiceConfig(data.geoIpStats.serviceConfig);
+                }
             }
         } catch {
             // Silently fallback if server is rebooting
@@ -411,6 +473,49 @@ export const GeoIpControlPage: React.FC = () => {
         }
     };
 
+    const handleToggleService = async (
+        key: keyof GeoIpServiceConfig,
+        label: string
+    ) => {
+        const nextValue = !serviceConfig[key];
+        setSavingToggleKey(key);
+        setServiceConfig((prev) => ({ ...prev, [key]: nextValue }));
+        try {
+            const data = await executeGql(UPDATE_GEOIP_SERVICE_CONFIG_MUTATION, {
+                input: { [key]: nextValue },
+            });
+            if (data?.updateGeoIpServiceConfig) {
+                setServiceConfig(data.updateGeoIpServiceConfig);
+                showToast(
+                    `${label} ${nextValue ? 'enabled' : 'disabled'} and saved.`,
+                    'success'
+                );
+                await loadStats();
+            }
+        } catch (err: any) {
+            setServiceConfig((prev) => ({ ...prev, [key]: !nextValue }));
+            showToast(err?.message || `Failed to update ${label}.`, 'error');
+        } finally {
+            setSavingToggleKey(null);
+        }
+    };
+
+    const handleResetServiceConfig = async () => {
+        setSavingToggleKey('reset');
+        try {
+            const data = await executeGql(RESET_GEOIP_SERVICE_CONFIG_MUTATION);
+            if (data?.resetGeoIpServiceConfig) {
+                setServiceConfig(data.resetGeoIpServiceConfig);
+                showToast('Service toggles reset to plugin defaults.', 'success');
+                await loadStats();
+            }
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to reset service configuration.', 'error');
+        } finally {
+            setSavingToggleKey(null);
+        }
+    };
+
     const filteredMetadata = metadataList.filter((m) => {
         if (!registrySearch) return true;
         const q = registrySearch.toLowerCase();
@@ -495,44 +600,56 @@ export const GeoIpControlPage: React.FC = () => {
 
             {/* Pipeline Status Cards / KPI Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="p-4 bg-card border border-border rounded-lg shadow-xs hover:border-primary/40 transition">
+                <div className={`p-4 bg-card border border-border rounded-lg shadow-xs hover:border-primary/40 transition ${!serviceConfig.enabled || !serviceConfig.proxyHeadersEnabled ? 'opacity-65' : ''}`}>
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Tier 0 · Proxy Headers
                         </span>
-                        <div className="p-1 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                        <div className={`p-1 rounded-md ${serviceConfig.enabled && serviceConfig.proxyHeadersEnabled ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-muted text-muted-foreground'}`}>
                             <Zap className="size-4" />
                         </div>
                     </div>
                     <div className="text-xl font-bold text-foreground">
-                        {stats.tier0Hits > 0 ? `${stats.tier0Hits} Hits` : 'Active (0ms)'}
+                        {!serviceConfig.enabled || !serviceConfig.proxyHeadersEnabled
+                            ? 'Disabled'
+                            : stats.tier0Hits > 0
+                            ? `${stats.tier0Hits} Hits`
+                            : 'Active (0ms)'}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1 font-mono">
-                        CF-IPCountry, X-Country-Code
+                        {serviceConfig.cloudflareHeaderEnabled ? 'CF-IPCountry, X-Country-Code' : 'X-Country-Code (CF Off)'}
                     </div>
-                    <div className="mt-3 pt-2.5 border-t border-border flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                        <Check className="size-3.5" /> Edge passthrough verified
+                    <div className={`mt-3 pt-2.5 border-t border-border flex items-center gap-1.5 text-xs font-medium ${serviceConfig.enabled && serviceConfig.proxyHeadersEnabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+                        {serviceConfig.enabled && serviceConfig.proxyHeadersEnabled ? (
+                            <><Check className="size-3.5" /> Edge passthrough verified</>
+                        ) : (
+                            <><AlertCircle className="size-3.5" /> Skipped in pipeline</>
+                        )}
                     </div>
                 </div>
 
-                <div className="p-4 bg-card border border-border rounded-lg shadow-xs hover:border-primary/40 transition">
+                <div className={`p-4 bg-card border border-border rounded-lg shadow-xs hover:border-primary/40 transition ${!serviceConfig.enabled || !serviceConfig.maxmindEnabled ? 'opacity-65' : ''}`}>
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Tier 1 · MaxMind MMDB
                         </span>
-                        <div className="p-1 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                        <div className={`p-1 rounded-md ${serviceConfig.enabled && serviceConfig.maxmindEnabled ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' : 'bg-muted text-muted-foreground'}`}>
                             <Database className="size-4" />
                         </div>
                     </div>
                     <div className="text-xl font-bold text-foreground">
-                        {stats.maxmindLoaded ? 'Loaded & Active' : 'Offline (<1ms)'}
+                        {!serviceConfig.enabled || !serviceConfig.maxmindEnabled
+                            ? 'Disabled'
+                            : stats.maxmindLoaded
+                            ? 'Loaded & Active'
+                            : 'Offline (<1ms)'}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1 font-mono truncate" title={stats.maxmindDbPath || 'GeoLite2-Country.mmdb'}>
                         {stats.maxmindLoaded ? 'Binary in memory' : 'GeoLite2-Country.mmdb'}
                     </div>
                     <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between text-xs">
-                        <span className="text-indigo-600 dark:text-indigo-400 font-medium flex items-center gap-1">
-                            <Server className="size-3.5" /> Pure JS Reader
+                        <span className={`font-medium flex items-center gap-1 ${serviceConfig.enabled && serviceConfig.maxmindEnabled ? 'text-indigo-600 dark:text-indigo-400' : 'text-muted-foreground'}`}>
+                            <Server className="size-3.5" /> {serviceConfig.enabled && serviceConfig.maxmindEnabled ? 'Pure JS Reader' : 'Tier bypassed'}
                         </span>
                         <button
                             type="button"
@@ -544,43 +661,52 @@ export const GeoIpControlPage: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="p-4 bg-card border border-border rounded-lg shadow-xs hover:border-primary/40 transition">
+                <div className={`p-4 bg-card border border-border rounded-lg shadow-xs hover:border-primary/40 transition ${!serviceConfig.enabled || !serviceConfig.fallbackApiEnabled || (!serviceConfig.ipWhoIsEnabled && !serviceConfig.ipApiComEnabled) ? 'opacity-65' : ''}`}>
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Tier 2 · Remote Fallback
                         </span>
-                        <div className="p-1 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                        <div className={`p-1 rounded-md ${serviceConfig.enabled && serviceConfig.fallbackApiEnabled ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-muted text-muted-foreground'}`}>
                             <RefreshCw className="size-4" />
                         </div>
                     </div>
                     <div className="text-xl font-bold text-foreground">
-                        {stats.tier2Hits > 0 ? `${stats.tier2Hits} Hits` : 'Armed & Ready'}
+                        {!serviceConfig.enabled || !serviceConfig.fallbackApiEnabled || (!serviceConfig.ipWhoIsEnabled && !serviceConfig.ipApiComEnabled)
+                            ? 'Disabled'
+                            : stats.tier2Hits > 0
+                            ? `${stats.tier2Hits} Hits`
+                            : 'Armed & Ready'}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                        Public IP-API REST Fallback
+                        {[
+                            serviceConfig.ipWhoIsEnabled ? 'ipwho.is' : null,
+                            serviceConfig.ipApiComEnabled ? 'ip-api.com' : null,
+                        ].filter(Boolean).join(' → ') || 'No remote providers active'}
                     </div>
-                    <div className="mt-3 pt-2.5 border-t border-border flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 font-medium">
-                        <ShieldCheck className="size-3.5" /> 2,000ms safety timeout guard
+                    <div className={`mt-3 pt-2.5 border-t border-border flex items-center gap-1.5 text-xs font-medium ${serviceConfig.enabled && serviceConfig.fallbackApiEnabled ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'}`}>
+                        <ShieldCheck className="size-3.5" /> {serviceConfig.enabled && serviceConfig.fallbackApiEnabled ? '2,000ms safety timeout guard' : 'Remote fallback paused'}
                     </div>
                 </div>
 
-                <div className="p-4 bg-card border border-border rounded-lg shadow-xs hover:border-primary/40 transition">
+                <div className={`p-4 bg-card border border-border rounded-lg shadow-xs hover:border-primary/40 transition ${!serviceConfig.enabled || !serviceConfig.cacheEnabled ? 'opacity-65' : ''}`}>
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Memory Cache & Metadata
                         </span>
-                        <div className="p-1 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                        <div className={`p-1 rounded-md ${serviceConfig.enabled && serviceConfig.cacheEnabled ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400' : 'bg-muted text-muted-foreground'}`}>
                             <Clock className="size-4" />
                         </div>
                     </div>
                     <div className="text-xl font-bold text-foreground">
-                        {stats.cacheEntriesCount} Cached IPs
+                        {!serviceConfig.enabled || !serviceConfig.cacheEnabled
+                            ? 'Cache Bypassed'
+                            : `${stats.cacheEntriesCount} Cached IPs`}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                         {metadataList.length > 0 ? `${metadataList.length} Countries Mapped` : '24h TTL In-Memory'}
                     </div>
-                    <div className="mt-3 pt-2.5 border-t border-border flex items-center gap-1.5 text-xs text-purple-600 dark:text-purple-400 font-medium">
-                        <Zap className="size-3.5" /> Extended headers injected
+                    <div className={`mt-3 pt-2.5 border-t border-border flex items-center gap-1.5 text-xs font-medium ${serviceConfig.enabled && serviceConfig.headerEnrichmentEnabled ? 'text-purple-600 dark:text-purple-400' : 'text-muted-foreground'}`}>
+                        <Zap className="size-3.5" /> {serviceConfig.headerEnrichmentEnabled ? 'Extended headers injected' : 'Header enrichment off'}
                     </div>
                 </div>
             </div>
@@ -1131,8 +1257,144 @@ export const GeoIpControlPage: React.FC = () => {
                             <Sliders className="size-4 text-primary" /> Plugin Environment & Runtime Options
                         </h2>
                         <p className="text-xs text-muted-foreground mt-1">
-                            Fine-tune database file locations, automated downloader options, and cache settings.
+                            Enable or disable individual GeoIP services in real time (persisted across restarts) and manage the local MaxMind database.
                         </p>
+                    </div>
+
+                    {/* Runtime Service & Tier Controls */}
+                    <div className="p-5 rounded-lg border border-border bg-muted/20 space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
+                            <div>
+                                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                                    <ShieldCheck className="size-4 text-primary" /> Service & Tier Controls
+                                </h3>
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                    Toggle individual resolution tiers, remote providers, caching, and header enrichment without restarting Vendure.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleResetServiceConfig}
+                                disabled={savingToggleKey !== null}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-border bg-background hover:bg-muted text-foreground transition cursor-pointer disabled:opacity-50"
+                            >
+                                <RotateCcw className="size-3.5 text-muted-foreground" /> Reset to Defaults
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {(
+                                [
+                                    {
+                                        key: 'enabled',
+                                        label: 'GeoIP Engine (Master Switch)',
+                                        desc: 'Enables middleware resolution and downstream country detection.',
+                                        parentDisabled: false,
+                                    },
+                                    {
+                                        key: 'proxyHeadersEnabled',
+                                        label: 'Tier 0 · Proxy / CDN Headers',
+                                        desc: 'Trusts X-Country-Code, X-Vercel-IP-Country, CloudFront, and Fastly headers.',
+                                        parentDisabled: !serviceConfig.enabled,
+                                    },
+                                    {
+                                        key: 'cloudflareHeaderEnabled',
+                                        label: 'Cloudflare CF-IPCountry Header',
+                                        desc: 'Trusts Cloudflare edge country header (disable to force MaxMind/IP lookup via CF-Connecting-IP).',
+                                        parentDisabled: !serviceConfig.enabled || !serviceConfig.proxyHeadersEnabled,
+                                    },
+                                    {
+                                        key: 'maxmindEnabled',
+                                        label: 'Tier 1 · Local MaxMind MMDB',
+                                        desc: 'Performs offline sub-millisecond lookups against GeoLite2-Country.mmdb.',
+                                        parentDisabled: !serviceConfig.enabled,
+                                    },
+                                    {
+                                        key: 'fallbackApiEnabled',
+                                        label: 'Tier 2 · Remote IP-API Fallback',
+                                        desc: 'Master switch for outbound REST geolocation when local MMDB misses.',
+                                        parentDisabled: !serviceConfig.enabled,
+                                    },
+                                    {
+                                        key: 'ipWhoIsEnabled',
+                                        label: 'Tier 2 Provider · ipwho.is',
+                                        desc: 'Primary public HTTPS geolocation fallback (2,000ms timeout).',
+                                        parentDisabled: !serviceConfig.enabled || !serviceConfig.fallbackApiEnabled,
+                                    },
+                                    {
+                                        key: 'ipApiComEnabled',
+                                        label: 'Tier 2 Provider · ip-api.com',
+                                        desc: 'Secondary public HTTP geolocation fallback if ipwho.is fails.',
+                                        parentDisabled: !serviceConfig.enabled || !serviceConfig.fallbackApiEnabled,
+                                    },
+                                    {
+                                        key: 'cacheEnabled',
+                                        label: 'In-Memory LRU Cache',
+                                        desc: 'Caches resolved IP-to-country mappings in memory for 24 hours.',
+                                        parentDisabled: !serviceConfig.enabled,
+                                    },
+                                    {
+                                        key: 'headerEnrichmentEnabled',
+                                        label: 'Extended Metadata Header Enrichment',
+                                        desc: 'Injects x-country-currency, x-country-dial-code, x-country-language, and x-country-continent.',
+                                        parentDisabled: !serviceConfig.enabled,
+                                    },
+                                ] as Array<{
+                                    key: keyof GeoIpServiceConfig;
+                                    label: string;
+                                    desc: string;
+                                    parentDisabled: boolean;
+                                }>
+                            ).map((item) => {
+                                const isChecked = serviceConfig[item.key];
+                                const isBusy = savingToggleKey === item.key;
+                                return (
+                                    <div
+                                        key={item.key}
+                                        className={`flex items-start justify-between gap-4 p-3.5 rounded-lg border border-border bg-card transition ${
+                                            item.parentDisabled ? 'opacity-55' : ''
+                                        }`}
+                                    >
+                                        <div className="space-y-0.5">
+                                            <div className="text-xs font-semibold text-foreground flex items-center gap-2">
+                                                {item.label}
+                                                <span
+                                                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                                                        isChecked && !item.parentDisabled
+                                                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                                                            : 'bg-muted text-muted-foreground border-border'
+                                                    }`}
+                                                >
+                                                    {isChecked ? 'ON' : 'OFF'}
+                                                </span>
+                                            </div>
+                                            <p className="text-[11px] text-muted-foreground leading-relaxed">
+                                                {item.desc}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={isChecked}
+                                            aria-label={`Toggle ${item.label}`}
+                                            disabled={savingToggleKey !== null}
+                                            onClick={() => handleToggleService(item.key, item.label)}
+                                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus:outline-hidden focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed ${
+                                                isChecked
+                                                    ? 'bg-primary border-primary'
+                                                    : 'bg-muted border-border'
+                                            }`}
+                                        >
+                                            <span
+                                                className={`pointer-events-none inline-block size-3.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                                                    isChecked ? 'translate-x-4.5' : 'translate-x-0.5'
+                                                } ${isBusy ? 'opacity-70' : ''}`}
+                                            />
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
 
                     {/* Interactive MaxMind Auto-Downloader Card */}

@@ -96,9 +96,9 @@ export function GeoSuggestionBanner({
         <>
             <aside
                 aria-label="Market suggestion"
-                className="relative z-40 bg-zinc-950 text-white border-b border-white/10 px-4 py-2.5 text-xs font-sans shadow-md"
+                className="relative z-40 bg-zinc-950 text-white border-b border-white/10 py-2.5 text-xs font-sans shadow-md"
             >
-                <div className="container mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="container mx-auto px-3 sm:px-5 lg:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 text-center sm:text-left">
                         <span className="text-base leading-none">{flag}</span>
                         <Globe className="size-3.5 text-amber-400 shrink-0 hidden sm:inline" />

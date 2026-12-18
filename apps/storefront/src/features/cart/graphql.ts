@@ -29,6 +29,9 @@ export const GetActiveOrderQuery = graphql(`
                         id
                         name
                         slug
+                        customFields {
+                            originHub
+                        }
                         featuredAsset {
                             id
                             preview
@@ -38,6 +41,11 @@ export const GetActiveOrderQuery = graphql(`
                 unitPriceWithTax
                 quantity
                 linePriceWithTax
+                customFields {
+                    sizingMode
+                    customMeasurements
+                    tailoringNotes
+                }
             }
         }
     }
@@ -60,8 +68,8 @@ export const SetCurrencyCodeForOrderMutation = graphql(`
 `);
 
 export const AddToCartMutation = graphql(`
-    mutation AddToCart($variantId: ID!, $quantity: Int!) {
-        addItemToOrder(productVariantId: $variantId, quantity: $quantity) {
+    mutation AddToCart($variantId: ID!, $quantity: Int!, $customFields: OrderLineCustomFieldsInput) {
+        addItemToOrder(productVariantId: $variantId, quantity: $quantity, customFields: $customFields) {
             __typename
             ... on Order {
                 id
@@ -74,6 +82,11 @@ export const AddToCartMutation = graphql(`
                         name
                     }
                     quantity
+                    customFields {
+                        sizingMode
+                        customMeasurements
+                        tailoringNotes
+                    }
                 }
             }
             ... on ErrorResult {

@@ -6,8 +6,10 @@ import { type MarketRegion } from "./region.types";
 
 const CURRENCY_COOKIE = "vendure-currency";
 
+const VALID_REGION_PATTERN = /^[a-z0-9-]+$/;
+
 const regionSchema = z.object({
-	region: z.string().min(1),
+	region: z.string().min(1).regex(VALID_REGION_PATTERN),
 });
 
 export const switchRegion = createServerFn({ method: "POST" })
@@ -39,6 +41,13 @@ export const syncRegionParam = createServerFn({ method: "GET" })
 	.handler(async ({ data }) => {
 		try {
 			const targetRegion = data.trim().toLowerCase() as MarketRegion;
+			if (
+				!VALID_REGION_PATTERN.test(targetRegion) ||
+				targetRegion.startsWith("_") ||
+				targetRegion === "api"
+			) {
+				return { region: data };
+			}
 			const regionConfig = getRegionConfig(targetRegion);
 			setRegionCookie(targetRegion);
 			setCookie(CURRENCY_COOKIE, regionConfig.currencyCode, {

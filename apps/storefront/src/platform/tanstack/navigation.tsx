@@ -67,11 +67,61 @@ export function resolveRegionalHref(
 	return `/${activeRegion}${clean}`;
 }
 
-export function Link({ href, to, locale: _locale, ...props }: LocalizedLinkProps) {
+export function Link({ href, to, locale: _locale, search, hash, ...props }: LocalizedLinkProps) {
 	const activeRegion = useActiveRegion();
 	const rawTarget = href || to || "/";
 	const targetHref = resolveRegionalHref(rawTarget, activeRegion);
-	return <RouterLink to={targetHref as any} {...(props as any)} />;
+
+	if (
+		targetHref.startsWith("http://") ||
+		targetHref.startsWith("https://") ||
+		targetHref.startsWith("//") ||
+		targetHref.startsWith("mailto:") ||
+		targetHref.startsWith("tel:") ||
+		targetHref.startsWith("#")
+	) {
+		return <a href={targetHref} {...(props as any)} />;
+	}
+
+	const hashIndex = targetHref.indexOf("#");
+	const parsedHash = hashIndex >= 0 ? targetHref.slice(hashIndex + 1) : undefined;
+	const withoutHash = hashIndex >= 0 ? targetHref.slice(0, hashIndex) : targetHref;
+
+	const queryIndex = withoutHash.indexOf("?");
+	const queryPart = queryIndex >= 0 ? withoutHash.slice(queryIndex + 1) : undefined;
+	let pathnamePart = queryIndex >= 0 ? withoutHash.slice(0, queryIndex) : withoutHash;
+	if (pathnamePart.length > 1 && pathnamePart.endsWith("/")) {
+		pathnamePart = pathnamePart.slice(0, -1);
+	}
+	if (!pathnamePart) {
+		pathnamePart = "/";
+	}
+
+	let parsedSearch: Record<string, string | string[]> | undefined;
+	if (queryPart) {
+		const params = new URLSearchParams(queryPart);
+		const record: Record<string, string | string[]> = {};
+		for (const [k, v] of params.entries()) {
+			const existing = record[k];
+			if (existing === undefined) {
+				record[k] = v;
+			} else if (Array.isArray(existing)) {
+				existing.push(v);
+			} else {
+				record[k] = [existing, v];
+			}
+		}
+		parsedSearch = record;
+	}
+
+	return (
+		<RouterLink
+			to={pathnamePart as any}
+			search={(search ?? parsedSearch) as any}
+			hash={(hash ?? parsedHash) as any}
+			{...(props as any)}
+		/>
+	);
 }
 
 export function usePathname() {

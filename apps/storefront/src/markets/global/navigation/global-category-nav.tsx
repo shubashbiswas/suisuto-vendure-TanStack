@@ -22,7 +22,7 @@ export function GlobalCategoryNav({ collections }: GlobalCategoryNavProps) {
 
 	return (
 		<div className="border-t border-border/40 bg-background/95 backdrop-blur-md relative hidden md:block">
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				<nav className="flex items-center justify-between h-11 text-xs">
 					<div className="flex items-center gap-1 lg:gap-2">
 						{navItems.map((cat) => (

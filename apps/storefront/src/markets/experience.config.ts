@@ -19,11 +19,12 @@ export const MARKET_EXPERIENCE: Record<string, HomepageSectionConfig[]> = {
 		{
 			type: "featured-collection",
 			props: {
-				title: "Curated Runway Archive",
+				collectionSlug: "bridal-couture",
+				title: "Bridal & Trousseau Highlights",
 				subtitle:
-					"Hand-selected garments from our master weaving clusters, ready for immediate worldwide dispatch in USD ($).",
-				ctaHref: "/shop",
-				ctaLabel: "View All Runway Pieces",
+					"Hand-selected couture creations from our master ateliers, ready for worldwide dispatch in USD ($).",
+				ctaHref: "/collections/bridal-couture",
+				ctaLabel: "View Bridal Couture",
 			},
 		},
 		{
@@ -32,7 +33,18 @@ export const MARKET_EXPERIENCE: Record<string, HomepageSectionConfig[]> = {
 				badge: "Haute Couture Departments",
 				title: "SHOP BY ARCHITECTURAL DEPARTMENT",
 				subtitle:
-					"Explore fluid silks, sculptural outerwear, and artisan leather crafted for contemporary collectors.",
+					"Explore bridal couture, lehengas, sarees, salwar suits, menswear, kids, and heirloom jewellery.",
+			},
+		},
+		{
+			type: "shop-the-mood",
+			props: {
+				moodTitle: "THE BRIDAL & CELEBRATION EDIT",
+				moodSubtitle:
+					"Hand-loomed Dhakai Jamdani, pure Varanasi Katan brocades, and precision custom tailoring dispatched worldwide.",
+				moodCategory: "Trousseau 2026",
+				moodImageUrl: "/images/hero-campaign-1.jpg",
+				ctaHref: "/shop",
 			},
 		},
 		{
@@ -75,11 +87,12 @@ export const MARKET_EXPERIENCE: Record<string, HomepageSectionConfig[]> = {
 		{
 			type: "featured-collection",
 			props: {
-				title: "Imperial Handloom Silk Showcase",
+				collectionSlug: "lehengas",
+				title: "Royal Wedding & Festive Lehengas",
 				subtitle:
-					"Hand-woven Banarasi brocades and ceremonial silks certified with authentic Silk Mark provenance.",
-				ctaHref: "/in/shop",
-				ctaLabel: "View All Indian Heirlooms",
+					"Hand-embroidered bridal lehengas, Varanasi brocades, and ceremonial couture crafted across India.",
+				ctaHref: "/in/collections/lehengas",
+				ctaLabel: "View All Lehengas",
 			},
 		},
 		{
@@ -88,7 +101,18 @@ export const MARKET_EXPERIENCE: Record<string, HomepageSectionConfig[]> = {
 				badge: "Royal Atelier Matrix",
 				title: "SHOP BY INDIAN ETHNIC CATEGORY",
 				subtitle:
-					"Explore pure Katan silks, royal groom sherwanis, bridal lehengas, and handcrafted accessories.",
+					"Explore bridal couture, lehengas, sarees, salwar suits, royal groom sherwanis, and handcrafted jewellery.",
+			},
+		},
+		{
+			type: "shop-the-mood",
+			props: {
+				moodTitle: "BRIDE & BARAAT · ROYAL LOOM",
+				moodSubtitle:
+					"Coordinated ceremonial couture woven in Varanasi and Narayanganj with bespoke measurements and concierge styling.",
+				moodCategory: "Wedding Edit",
+				moodImageUrl: "/images/hero-campaign-1.jpg",
+				ctaHref: "/in/shop",
 			},
 		},
 		{
@@ -131,11 +155,12 @@ export const MARKET_EXPERIENCE: Record<string, HomepageSectionConfig[]> = {
 		{
 			type: "featured-collection",
 			props: {
-				title: "Master Artisan Handloom Pieces",
+				collectionSlug: "sarees",
+				title: "Master Artisan Sarees & Couture",
 				subtitle:
-					"Curated festive panjabis, formal executive wear, and certified Dhakai Jamdani ready for express delivery.",
-				ctaHref: "/shop",
-				ctaLabel: "View All BD Collections",
+					"Curated bridal sarees, festive panjabis, and certified handloom pieces ready for express delivery.",
+				ctaHref: "/bd/collections/sarees",
+				ctaLabel: "View All Sarees",
 			},
 		},
 		{
@@ -145,6 +170,17 @@ export const MARKET_EXPERIENCE: Record<string, HomepageSectionConfig[]> = {
 				title: "SHOP BY CATEGORY / কালেকশন ডিপার্টমেন্ট",
 				subtitle:
 					"Explore distinct wardrobe departments handcrafted for contemporary Bangladeshi lifestyle and celebrations.",
+			},
+		},
+		{
+			type: "shop-the-mood",
+			props: {
+				moodTitle: "BIYE & UTSAV ATELIER EDIT",
+				moodSubtitle:
+					"Handcrafted Jamdani weaves and tailored festive ensembles dispatched from our Dhaka atelier in BDT (৳).",
+				moodCategory: "Bengal Couture",
+				moodImageUrl: "/images/hero-campaign-1.jpg",
+				ctaHref: "/bd/shop",
 			},
 		},
 		{

@@ -22,7 +22,7 @@ export function LuxuryTopUtility({
 }: LuxuryTopUtilityProps) {
 	return (
 		<div className="border-b border-border/40 bg-secondary/25 text-foreground/80 text-[11px] font-mono tracking-wider">
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				<div className="flex items-center justify-between h-9">
 					{/* Left: Provenance Assurance */}
 					<div className="hidden lg:flex items-center gap-2.5 text-muted-foreground">

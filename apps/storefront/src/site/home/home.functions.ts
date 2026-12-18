@@ -8,7 +8,7 @@ import { SearchProductsQuery } from "@/features/search/graphql";
 import type { FragmentOf } from "@/platform/vendure/graphql";
 import { fetchMarketConfig } from "@/features/market/market.server";
 import { getMarketHomepageSections, type HomepageSectionConfig } from "@/markets";
-import { getLocale } from "@/paraglide/runtime";
+import { getCatalogLanguageCode } from "@/platform/i18n/catalog-language.server";
 import { cachedPublicData } from "@/platform/cache/public-cache";
 import {
 	getActiveRegionOnServer,
@@ -25,7 +25,7 @@ export const getHomeData = createServerFn({ method: "GET" })
 		const currency = regionConfig.currencyCode;
 
 		try {
-			const locale = getLocale();
+			const locale = getCatalogLanguageCode(regionConfig.defaultLanguageCode);
 			const channelToken = getChannelTokenForRegion(regionCode);
 
 			// 1. Fetch market configuration from Multi-Market plugin

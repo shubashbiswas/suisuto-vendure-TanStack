@@ -2,8 +2,9 @@
 # Suisuto Production Docker Compose (GHCR Images)
 # ==============================================================================
 # Usage:
-#   1. Set environment variables in .env.production (or export in environment)
-#   2. Run: docker compose -f docker-compose.prod.yml up -d
+#   1. Copy .env.production.example to .env.production and fill in secrets
+#   2. Ensure external Docker network 'gateway_net' exists (Traefik v3 proxy)
+#   3. Run: docker compose --env-file .env.production -f docker-compose.prod.yml up -d
 # ==============================================================================
 name: 'suisuto-production'
 
@@ -13,6 +14,7 @@ services:
   # ----------------------------------------------------------------------------
   postgres:
     image: postgres:17-alpine
+    container_name: suisuto_postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME:-vendure}
@@ -25,39 +27,28 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "2"
     networks:
       - suisuto-network
 
   # ----------------------------------------------------------------------------
-  # 2. Redis Cache & Job Queue
-  # ----------------------------------------------------------------------------
-  redis:
-    image: redis:8-alpine
-    restart: unless-stopped
-    command: redis-server --save 60 1 --loglevel warning
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - suisuto-network
-
-  # ----------------------------------------------------------------------------
-  # 3. Vendure API Server (Shop API, Admin API, Dashboard)
+  # 2. Vendure API Server (Shop API, Admin API, Dashboard, Assets)
   # ----------------------------------------------------------------------------
   server:
-    image: ghcr.io/${GHCR_OWNER:-shubashbiswas}/suisuto-server:${VERSION_TAG:-latest}
+    image: ghcr.io/${GHCR_OWNER:-shubashbiswas}/suisuto-server:${VERSION_TAG:-v2.0.0}
+    container_name: suisuto_server
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
-    ports:
-      - "3000:3000"
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -70,30 +61,70 @@ services:
       COOKIE_SECRET: ${COOKIE_SECRET:?COOKIE_SECRET required}
       SUPERADMIN_USERNAME: ${SUPERADMIN_USERNAME:-superadmin}
       SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:?SUPERADMIN_PASSWORD required}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001,https://suisuto.com}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://suisuto.com,https://www.suisuto.com}
       DB_SYNCHRONIZE: ${DB_SYNCHRONIZE:-false}
-      ASSET_URL_PREFIX: ${ASSET_URL_PREFIX:-https://${API_DOMAIN:-api.suisuto.com}/assets/}
+      ASSET_URL_PREFIX: ${ASSET_URL_PREFIX:-https://${STOREFRONT_DOMAIN:-suisuto.com}/assets/}
+      STOREFRONT_URL: ${STOREFRONT_URL:-http://storefront:3001}
+      STOREFRONT_PUBLIC_URL: ${VITE_SITE_URL:-https://suisuto.com}
+      REVALIDATION_SECRET: ${REVALIDATION_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-"Suisuto Atelier" <noreply@suisuto.com>}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      SSLCOMMERZ_STORE_ID: ${SSLCOMMERZ_STORE_ID:-}
+      SSLCOMMERZ_STORE_PASSWORD: ${SSLCOMMERZ_STORE_PASSWORD:-}
+      SSLCOMMERZ_SANDBOX: ${SSLCOMMERZ_SANDBOX:-false}
+      MAXMIND_DB_PATH: ${MAXMIND_DB_PATH:-/app/apps/server/data/GeoLite2-Country.mmdb}
+      MAXMIND_LICENSE_KEY: ${MAXMIND_LICENSE_KEY:-}
+      MAXMIND_DOWNLOAD_URL: ${MAXMIND_DOWNLOAD_URL:-}
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))\""]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
     volumes:
       - server_assets:/app/apps/server/static/assets
+      - server_geoip:/app/apps/server/data
+    deploy:
+      resources:
+        limits:
+          memory: 640M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "2"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=gateway_net"
+      - "traefik.http.routers.suisuto-api.priority=100"
+      - "traefik.http.routers.suisuto-api.rule=(Host(`${STOREFRONT_DOMAIN:-suisuto.com}`) || Host(`www.${STOREFRONT_DOMAIN:-suisuto.com}`)) && (PathPrefix(`/shop-api`) || PathPrefix(`/admin-api`) || PathPrefix(`/dashboard`) || PathPrefix(`/assets`) || PathPrefix(`/health`))"
+      - "traefik.http.routers.suisuto-api.entrypoints=websecure"
+      - "traefik.http.routers.suisuto-api.tls.certresolver=letsencrypt"
+      - "traefik.http.services.suisuto-api.loadbalancer.server.port=3000"
     networks:
+      - gateway
       - suisuto-network
 
   # ----------------------------------------------------------------------------
-  # 4. Vendure Worker (Background Tasks & Scheduled Jobs)
+  # 3. Vendure Worker (Background Tasks & Scheduled Jobs)
   # ----------------------------------------------------------------------------
   worker:
-    image: ghcr.io/${GHCR_OWNER:-shubashbiswas}/suisuto-server:${VERSION_TAG:-latest}
+    image: ghcr.io/${GHCR_OWNER:-shubashbiswas}/suisuto-server:${VERSION_TAG:-v2.0.0}
+    container_name: suisuto_worker
     restart: unless-stopped
     command: ["node", "dist/index-worker.js"]
     depends_on:
       server:
         condition: service_healthy
+    healthcheck:
+      disable: true
     environment:
       NODE_ENV: production
       APP_ENV: prod
@@ -103,37 +134,93 @@ services:
       DB_USERNAME: ${DB_USERNAME:-vendure}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD required}
       COOKIE_SECRET: ${COOKIE_SECRET:?COOKIE_SECRET required}
+      ASSET_URL_PREFIX: ${ASSET_URL_PREFIX:-https://${STOREFRONT_DOMAIN:-suisuto.com}/assets/}
+      STOREFRONT_URL: ${STOREFRONT_URL:-http://storefront:3001}
+      STOREFRONT_PUBLIC_URL: ${VITE_SITE_URL:-https://suisuto.com}
+      REVALIDATION_SECRET: ${REVALIDATION_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-"Suisuto Atelier" <noreply@suisuto.com>}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      SSLCOMMERZ_STORE_ID: ${SSLCOMMERZ_STORE_ID:-}
+      SSLCOMMERZ_STORE_PASSWORD: ${SSLCOMMERZ_STORE_PASSWORD:-}
+      SSLCOMMERZ_SANDBOX: ${SSLCOMMERZ_SANDBOX:-false}
+      MAXMIND_DB_PATH: ${MAXMIND_DB_PATH:-/app/apps/server/data/GeoLite2-Country.mmdb}
+      MAXMIND_LICENSE_KEY: ${MAXMIND_LICENSE_KEY:-}
+      MAXMIND_DOWNLOAD_URL: ${MAXMIND_DOWNLOAD_URL:-}
     volumes:
       - server_assets:/app/apps/server/static/assets
+      - server_geoip:/app/apps/server/data
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "2"
     networks:
       - suisuto-network
 
   # ----------------------------------------------------------------------------
-  # 5. TanStack Start Storefront (SSR Nitro Server)
+  # 4. TanStack Start Storefront (Always-On SSR Nitro Server, No Sablier)
   # ----------------------------------------------------------------------------
   storefront:
-    image: ghcr.io/${GHCR_OWNER:-shubashbiswas}/suisuto-storefront:${VERSION_TAG:-latest}
+    image: ghcr.io/${GHCR_OWNER:-shubashbiswas}/suisuto-storefront:${VERSION_TAG:-v2.0.0}
+    container_name: suisuto_storefront
     restart: unless-stopped
     depends_on:
       server:
         condition: service_healthy
-    ports:
-      - "3001:3001"
     environment:
       NODE_ENV: production
       PORT: 3001
       HOST: 0.0.0.0
       VENDURE_SHOP_API_URL: ${VENDURE_SHOP_API_URL:-http://server:3000/shop-api}
       VENDURE_CHANNEL_TOKEN: ${VENDURE_CHANNEL_TOKEN:-__default_channel__}
-      VITE_SITE_URL: ${VITE_SITE_URL:-http://localhost:3001}
+      VITE_SITE_URL: ${VITE_SITE_URL:-https://suisuto.com}
+      REVALIDATION_SECRET: ${REVALIDATION_SECRET:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "2"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=gateway_net"
+      - "traefik.http.routers.suisuto-web.priority=10"
+      - "traefik.http.routers.suisuto-web.rule=Host(`${STOREFRONT_DOMAIN:-suisuto.com}`) || Host(`www.${STOREFRONT_DOMAIN:-suisuto.com}`)"
+      - "traefik.http.routers.suisuto-web.entrypoints=websecure"
+      - "traefik.http.routers.suisuto-web.tls.certresolver=letsencrypt"
+      - "traefik.http.services.suisuto-web.loadbalancer.server.port=3001"
     networks:
+      - gateway
       - suisuto-network
 
 networks:
+  gateway:
+    name: gateway_net
+    external: true
   suisuto-network:
     driver: bridge
 
 volumes:
   postgres_data:
-  redis_data:
   server_assets:
+  server_geoip:

@@ -1,6 +1,6 @@
 {
   "name": "@suisuto/vendure-multi-market-plugin",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Production-ready, modular multi-market and regional storefront plugin for Vendure",
   "author": "Suisuto",
   "license": "MIT",
@@ -30,22 +30,22 @@
     "typeorm": ">=0.3.0"
   },
   "dependencies": {
-    "graphql-tag": "^2.12.7",
+    "graphql-tag": "^2.13.0",
     "lucide-react": "^0.536.0",
-    "maxmind": "^5.0.7"
+    "maxmind": "^5.1.1"
   },
   "devDependencies": {
-    "@nestjs/common": "11.2.5",
-    "@nestjs/graphql": "13.1.0",
-    "@types/node": "^24.13.6",
-    "@types/react": "^19.3.0",
+    "@nestjs/common": "^12.7.0",
+    "@nestjs/graphql": "~14.0.3",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vendure/core": "^3.7.3",
-    "@vendure/dashboard": "^3.7.3",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "@vendure/core": "^3.8.3",
+    "@vendure/dashboard": "^3.8.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "ts-node": "10.9.2",
-    "typeorm": "^1.1.1",
+    "typeorm": "^1.1.4",
     "typescript": "^5.9.3"
   },
   "keywords": [

@@ -1,6 +1,7 @@
 import { TanStackDevtools } from "@tanstack/react-devtools";
 import {
 	createRootRoute,
+	type ErrorComponentProps,
 	HeadContent,
 	Outlet,
 	ScriptOnce,
@@ -96,7 +97,7 @@ export const Route = createRootRoute({
 	shellComponent: RootDocument,
 });
 
-function StorefrontError({ error }: { error: unknown }) {
+function StorefrontError({ error }: ErrorComponentProps) {
 	const router = useRouter();
 	console.error(error);
 

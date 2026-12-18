@@ -30,7 +30,7 @@ export function CollectionsMatrix({ collections }: CollectionsMatrixProps) {
 
 	return (
 		<section className="py-20 md:py-32 bg-background border-b border-border/40">
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				{/* Section Header */}
 				<div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
 					<div className="space-y-2 max-w-xl">
@@ -46,7 +46,7 @@ export function CollectionsMatrix({ collections }: CollectionsMatrixProps) {
 					</div>
 
 					<Link
-						href="/collections/atelier"
+						href="/shop"
 						className="group inline-flex items-center gap-2 text-xs font-mono font-medium uppercase tracking-[0.25em] text-foreground hover:text-primary transition-colors pb-1 border-b border-foreground/30 hover:border-foreground"
 					>
 						<span>View Full Lookbook</span>

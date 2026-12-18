@@ -1,16 +1,17 @@
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import Image from "@/components/storefront-image";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Price } from "@/features/pricing/price";
-import { adjustQuantity, removeFromCart, type CartActionResult } from "@/features/cart/routes/actions";
+import { adjustQuantity, applyPromotionCode, removeFromCart, removePromotionCode, type CartActionResult } from "@/features/cart/routes/actions";
 import { getCartRouteData } from "@/features/cart/cart.functions";
 import { useCartDrawer } from "@/features/cart/context/cart-drawer-context";
 import { Link, useRouter } from "@/platform/tanstack/navigation";
 import { useServerFn } from "@tanstack/react-start";
-import { Minus, Plus, ShoppingBag, Trash2, ArrowRight } from "lucide-react";
+import { Minus, Plus, ShoppingBag, Trash2, ArrowRight, Scissors, Tag, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { getProductFallbackImage } from "@/features/products/product-fallback";
+import { formatMeasurementsSummary } from "@/lib/tailoring";
 
 type OrderType = Awaited<ReturnType<typeof getCartRouteData>>;
 
@@ -20,12 +21,15 @@ export function CartDrawer() {
 	const [activeOrder, setActiveOrder] = useState<OrderType | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
 	const [isPending, startTransition] = useTransition();
+	const [promoCode, setPromoCode] = useState("");
 
 	const fetchCart = useServerFn(getCartRouteData);
 	const adjust = useServerFn(adjustQuantity);
 	const remove = useServerFn(removeFromCart);
+	const applyCoupon = useServerFn(applyPromotionCode);
+	const removeCoupon = useServerFn(removePromotionCode);
 
-	const loadCart = async () => {
+	const loadCart = useCallback(async () => {
 		try {
 			setIsLoading(true);
 			const order = await fetchCart();
@@ -35,13 +39,13 @@ export function CartDrawer() {
 		} finally {
 			setIsLoading(false);
 		}
-	};
+	}, [fetchCart]);
 
 	useEffect(() => {
 		if (isOpen) {
 			loadCart();
 		}
-	}, [isOpen]);
+	}, [isOpen, loadCart]);
 
 	const handleAction = (mutation: () => Promise<CartActionResult>) => {
 		startTransition(async () => {
@@ -58,9 +62,18 @@ export function CartDrawer() {
 	const totalItems = activeOrder?.totalQuantity ?? 0;
 	const subtotal = activeOrder?.subTotalWithTax ?? 0;
 	const currency = activeOrder?.currencyCode ?? "USD";
-	const freeShippingThreshold = 25000; // in cents/subunits
+	const freeShippingThreshold =
+		currency === "BDT" ? 250_000 : currency === "INR" ? 1_500_000 : 30_000;
 	const amountToFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
 	const freeShippingPercent = Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100));
+	const distinctHubs = Array.from(
+		new Set(
+			(activeOrder?.lines ?? [])
+				.map((l) => l.productVariant.product.customFields?.originHub?.trim())
+				.filter((hub): hub is string => Boolean(hub)),
+		),
+	);
+	const isSplitHubOrder = distinctHubs.length > 1;
 
 	return (
 		<Sheet open={isOpen} onOpenChange={(open) => !open && closeCartDrawer()}>
@@ -84,7 +97,7 @@ export function CartDrawer() {
 				</div>
 
 				{/* Free Shipping Progress Meter */}
-				<div className="px-5 py-3.5 bg-secondary/30 border-b border-border/40 text-xs">
+				<div className="px-5 py-3.5 bg-secondary/30 border-b border-border/40 text-xs space-y-2">
 					{amountToFreeShipping === 0 ? (
 						<p className="font-medium text-emerald-600 dark:text-emerald-400">
 							✨ You have unlocked <span className="font-semibold">Complimentary Worldwide Express Delivery</span>.
@@ -94,12 +107,20 @@ export function CartDrawer() {
 							Add <span className="font-semibold text-foreground"><Price value={amountToFreeShipping} currencyCode={currency} /></span> more for complimentary express delivery.
 						</p>
 					)}
-					<div className="w-full bg-border/60 h-1.5 rounded-full mt-2 overflow-hidden">
+					<div className="w-full bg-border/60 h-1.5 rounded-full overflow-hidden">
 						<div
 							className="bg-primary h-full transition-all duration-500 ease-out"
 							style={{ width: `${freeShippingPercent}%` }}
 						/>
 					</div>
+					{isSplitHubOrder && (
+						<div className="flex items-center gap-2 pt-1 text-[11px] text-amber-700 dark:text-amber-300">
+							<Truck className="size-3.5 shrink-0" />
+							<span>
+								Split-hub dispatch across {distinctHubs.join(" & ")} with separate tracking numbers.
+							</span>
+						</div>
+					)}
 				</div>
 
 				{/* Drawer Body: Line Items */}
@@ -122,7 +143,8 @@ export function CartDrawer() {
 							</div>
 							<Button
 								onClick={closeCartDrawer}
-								render={<Link href="/collections/atelier" />}
+								render={<Link href="/shop" />}
+								nativeButton={false}
 								className="font-sans text-xs tracking-widest uppercase px-6 py-2.5 rounded-lg"
 							>
 								Explore The Edit
@@ -163,6 +185,19 @@ export function CartDrawer() {
 											<p className="text-xs text-muted-foreground font-sans line-clamp-1">
 												{line.productVariant.name}
 											</p>
+											{line.customFields?.sizingMode === "custom" && (
+												<div className="pt-1 space-y-0.5">
+													<span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-primary/10 text-primary text-[9px] font-mono uppercase tracking-wider border border-primary/20">
+														<Scissors className="size-2.5" />
+														<span>Custom Tailored</span>
+													</span>
+													{formatMeasurementsSummary(line.customFields.customMeasurements) && (
+														<p className="text-[10px] text-muted-foreground line-clamp-2">
+															{formatMeasurementsSummary(line.customFields.customMeasurements)}
+														</p>
+													)}
+												</div>
+											)}
 											<div className="text-sm font-medium text-foreground pt-1">
 												<Price value={line.unitPriceWithTax} currencyCode={currency} />
 											</div>
@@ -237,6 +272,66 @@ export function CartDrawer() {
 				{/* Drawer Footer */}
 				{activeOrder && activeOrder.lines.length > 0 && (
 					<div className="p-5 border-t border-border/60 bg-background/95 space-y-4">
+						{/* Inline Promo Code */}
+						<div className="space-y-2">
+							<form
+								onSubmit={(e) => {
+									e.preventDefault();
+									const trimmed = promoCode.trim();
+									if (!trimmed) return;
+									handleAction(async () => {
+										const res = await applyCoupon({ data: { code: trimmed } });
+										if (res.success) setPromoCode("");
+										return res;
+									});
+								}}
+								className="flex gap-2"
+							>
+								<div className="relative flex-1">
+									<Tag className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
+									<input
+										type="text"
+										value={promoCode}
+										onChange={(e) => setPromoCode(e.target.value)}
+										placeholder="Promo or privilege code"
+										className="w-full h-9 pl-8 pr-3 text-xs border border-border/60 bg-secondary/20 focus:bg-background focus:outline-none focus:border-foreground"
+									/>
+								</div>
+								<Button
+									type="submit"
+									variant="outline"
+									size="sm"
+									disabled={isPending || !promoCode.trim()}
+									className="h-9 px-3 rounded-none text-[10px] font-mono uppercase tracking-wider"
+								>
+									Apply
+								</Button>
+							</form>
+							{activeOrder.couponCodes && activeOrder.couponCodes.length > 0 && (
+								<div className="flex flex-wrap gap-1.5">
+									{activeOrder.couponCodes.map((code) => (
+										<span
+											key={code}
+											className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-secondary text-[10px] font-mono uppercase tracking-wider border border-border/60"
+										>
+											<span>{code}</span>
+											<button
+												type="button"
+												onClick={() => handleAction(async () => {
+													await removeCoupon({ data: { code } });
+													return { success: true };
+												})}
+												aria-label={`Remove promo ${code}`}
+												className="text-muted-foreground hover:text-foreground"
+											>
+												<X className="size-3" />
+											</button>
+										</span>
+									))}
+								</div>
+							)}
+						</div>
+
 						<div className="space-y-1.5 text-xs">
 							<div className="flex justify-between items-center text-sm font-semibold text-foreground">
 								<span>Estimated Subtotal</span>
@@ -253,6 +348,7 @@ export function CartDrawer() {
 							<Button
 								variant="outline"
 								render={<Link href="/cart" />}
+								nativeButton={false}
 								onClick={closeCartDrawer}
 								className="h-11 font-sans text-xs tracking-wider uppercase rounded-lg border-border"
 							>
@@ -260,6 +356,7 @@ export function CartDrawer() {
 							</Button>
 							<Button
 								render={<Link href="/checkout" />}
+								nativeButton={false}
 								onClick={closeCartDrawer}
 								className="h-11 font-sans text-xs tracking-wider uppercase font-semibold rounded-lg bg-primary text-primary-foreground flex items-center justify-center gap-1.5 group"
 							>

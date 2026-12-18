@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "@/platform/tanstack/navigation";
 import { useScrollReveal, useStaggeredReveal } from "@/hooks/use-scroll-reveal";
+import { getOptimizedAssetUrl } from "@/platform/vendure/asset";
 
 export interface CategoryItem {
 	name: string;
@@ -35,8 +36,13 @@ export function ShopByCategoryGrid({
 			: Array.isArray(collections) && collections.length > 0
 			? collections.map((col) => ({
 					name: col.name,
-					tagline: "Curated Archive",
-					imageUrl: col.featuredAsset?.preview || "",
+					tagline: "Couture Department",
+					imageUrl: col.featuredAsset?.preview
+						? getOptimizedAssetUrl(col.featuredAsset.preview, {
+								width: 800,
+								format: "webp",
+						  })
+						: "",
 					href: `/collections/${col.slug}`,
 			  }))
 			: [];
@@ -50,7 +56,7 @@ export function ShopByCategoryGrid({
 
 	return (
 		<section className="py-20 md:py-28 bg-background border-b border-border/40">
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				<div ref={titleRef} className="scroll-reveal text-center max-w-2xl mx-auto mb-14 space-y-2">
 					<span className="text-[10px] font-mono font-semibold uppercase tracking-[0.3em] text-primary/80">
 						{badge}

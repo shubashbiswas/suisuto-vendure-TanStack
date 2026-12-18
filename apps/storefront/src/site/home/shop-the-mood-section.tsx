@@ -34,7 +34,7 @@ export function ShopTheMoodSection({
 
 	return (
 		<section className="py-20 md:py-28 bg-neutral-950 text-white border-b border-white/10">
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				<div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
 					{/* Left: Mood Visual Showcase */}
 					<div className="lg:col-span-6 relative">
@@ -112,10 +112,10 @@ export function ShopTheMoodSection({
 							</Link>
 
 							<Link
-								href="/shop?sort=newest"
+								href="/collections/ready-to-ship"
 								className="inline-flex items-center gap-2 px-6 py-4 border border-white/30 hover:border-white text-xs font-mono uppercase tracking-[0.2em] text-white hover:bg-white/10 transition-colors"
 							>
-								<span>View Editorial Lookbook</span>
+								<span>Explore Ready to Ship</span>
 							</Link>
 						</div>
 					</div>

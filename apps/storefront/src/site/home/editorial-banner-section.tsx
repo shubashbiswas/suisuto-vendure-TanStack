@@ -18,7 +18,7 @@ export function CampaignBannerSection({ banners }: CampaignBannerSectionProps) {
 
 	return (
 		<section className="py-12 bg-background border-b border-border/40">
-			<div className="container mx-auto px-4">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				<div className={`grid gap-6 ${banners.length === 1 ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2"}`}>
 					{banners.map((banner, index) => (
 						<div

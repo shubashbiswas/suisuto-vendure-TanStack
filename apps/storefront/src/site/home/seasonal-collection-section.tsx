@@ -19,7 +19,7 @@ export function SeasonalCollectionSection({
 	}
 	return (
 		<section className="py-16 md:py-24 bg-secondary/20 border-b border-border/40">
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				<div className="relative rounded-2xl overflow-hidden bg-neutral-900 border border-border/60 shadow-xl">
 					<div className="grid grid-cols-1 lg:grid-cols-12 min-h-[460px] lg:min-h-[520px]">
 						{/* Text & Feature Column */}

@@ -22,7 +22,7 @@ export function ProductCarousel({
 }: ProductCarouselClientProps) {
 	return (
 		<section className="py-16 md:py-24 border-b border-border/40 bg-background">
-			<div className="container mx-auto px-4 sm:px-6 lg:px-8">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 				<div className="mb-12">
 					<span className="text-[10px] font-mono uppercase tracking-[0.3em] text-muted-foreground block mb-2">
 						Haute Couture Runway
@@ -42,7 +42,7 @@ export function ProductCarousel({
 						{products.map((product, index) => (
 							<CarouselItem
 								key={readFragment(ProductCardFragment, product).productId}
-								className="pl-4 md:pl-6 basis-full sm:basis-1/2 lg:basis-1/3 xl:basis-1/4"
+								className="pl-4 md:pl-6 basis-full sm:basis-1/2 lg:basis-1/3 xl:basis-1/4 2xl:basis-1/5"
 							>
 								<ProductCard
 									product={product}

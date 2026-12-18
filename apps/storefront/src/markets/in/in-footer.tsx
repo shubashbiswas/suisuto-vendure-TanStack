@@ -17,7 +17,7 @@ export function InFooter({
 		<footer className="border-t border-border/70 bg-secondary/15 text-foreground mt-auto">
 			{/* Luxury Value Proposition Bar */}
 			<div className="border-b border-border/50 bg-background/50 py-8">
-				<div className="container mx-auto px-4">
+				<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 					<div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center md:text-left">
 						<div className="flex items-center gap-3">
 							<div className="size-9 rounded-full bg-primary/5 border border-border/60 flex items-center justify-center shrink-0">
@@ -60,7 +60,7 @@ export function InFooter({
 			</div>
 
 			{/* Main Editorial Footer Grid */}
-			<div className="container mx-auto px-4 py-16">
+			<div className="container mx-auto px-3 sm:px-5 lg:px-6 py-16">
 				<div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-8">
 					{/* Brand Statement Column */}
 					<div className="md:col-span-5 space-y-4">
@@ -69,12 +69,7 @@ export function InFooter({
 								<img
 									src="/logos/logo-s-b.webp"
 									alt="Suisuto"
-									className="size-full object-contain dark:hidden"
-								/>
-								<img
-									src="/logos/logo-s-w.webp"
-									alt="Suisuto"
-									className="size-full object-contain hidden dark:block"
+									className="size-full object-contain dark:invert"
 								/>
 							</div>
 							<div className="flex flex-col items-start">
@@ -131,8 +126,8 @@ export function InFooter({
 						</p>
 						<ul className="space-y-2 text-xs text-muted-foreground">
 							<li>
-								<NavigationLink href="/collections/atelier" className="hover:text-foreground transition-colors">
-									The Atelier Edit
+								<NavigationLink href="/collections/ready-to-ship" className="hover:text-foreground transition-colors">
+									Ready to Ship
 								</NavigationLink>
 							</li>
 							{collections.map((collection) => (

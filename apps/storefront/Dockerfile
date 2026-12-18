@@ -5,7 +5,7 @@ FROM node:24-trixie-slim AS builder
 
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN corepack enable && corepack prepare pnpm@12.11.2 --activate
 
 # Copy root monorepo files for workspace resolution
 COPY pnpm-lock.yaml package.json pnpm-workspace.yaml* .npmrc* ./
@@ -42,5 +42,8 @@ USER node
 COPY --chown=node:node --from=builder /app/apps/storefront/.output ./.output
 
 EXPOSE 3001
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3001/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
 
 CMD ["node", ".output/server/index.mjs"]

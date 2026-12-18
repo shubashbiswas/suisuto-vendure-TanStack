@@ -19,7 +19,7 @@ export default function VerifyEmailPage({result}: {result: VerificationResult}) 
     }[result.kind];
 
     return (
-        <div className="container mx-auto px-4 py-8 mt-16">
+        <div className="container mx-auto px-3 sm:px-5 lg:px-6 py-12">
             <Card className="max-w-md mx-auto">
                 <CardHeader>
                     <CardTitle>{content[0]}</CardTitle>

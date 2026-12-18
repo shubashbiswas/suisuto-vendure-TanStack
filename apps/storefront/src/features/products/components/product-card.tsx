@@ -16,7 +16,8 @@ import { addToCart } from "@/features/products/add-to-cart.functions";
 import { triggerCartDrawer } from "@/features/cart/context/cart-drawer-context";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { ShoppingBag, Check } from "lucide-react";
+import { ShoppingBag, Check, Eye } from "lucide-react";
+import { QuickViewDialog } from "@/features/products/components/quick-view-dialog";
 import { cn } from "@/lib/utils";
 
 import { getProductFallbackImage } from "@/features/products/product-fallback";
@@ -38,10 +39,16 @@ export function ProductCard({
   const t = useTranslations("Product");
   const product = readFragment(ProductCardFragment, productProp);
   const productImage = product.productAsset?.preview || getProductFallbackImage(product.slug, product.productName);
+  const secondaryImage =
+    product.productVariantAsset?.preview &&
+    product.productVariantAsset.preview !== productImage
+      ? product.productVariantAsset.preview
+      : null;
   const router = useRouter();
   const addProductToCart = useServerFn(addToCart);
   const [isPending, startTransition] = useTransition();
   const [isAdded, setIsAdded] = useState(false);
+  const [quickViewOpen, setQuickViewOpen] = useState(false);
 
   // Determine if the product is a single-variant product
   const isSingleVariant =
@@ -88,33 +95,62 @@ export function ProductCard({
   };
 
   return (
-    <Link
-      href={`/products/${product.slug}`}
-      className="group block bg-background border border-border/60 hover:border-foreground transition-colors duration-500"
-    >
+    <>
+      <Link
+        href={`/products/${product.slug}`}
+        className="group block bg-background border border-border/60 hover:border-foreground transition-colors duration-500"
+      >
       <div className="aspect-3/4 relative bg-secondary/30 overflow-hidden">
         {productImage ? (
-          <Image
-            src={productCardImageUrl(productImage, 800)}
-            srcSet={productCardSrcSet(productImage)}
-            alt={product.productName}
-            fill
-            priority={priority}
-            className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-            sizes={
-              layout === "carousel"
-                ? PRODUCT_CAROUSEL_CARD_SIZES
-                : PRODUCT_GRID_CARD_SIZES
-            }
-          />
+          <>
+            <Image
+              src={productCardImageUrl(productImage, 800)}
+              srcSet={productCardSrcSet(productImage)}
+              alt={product.productName}
+              fill
+              priority={priority}
+              className={cn(
+                "object-cover transition-all duration-700 ease-out",
+                secondaryImage
+                  ? "group-hover:opacity-0 group-hover:scale-105"
+                  : "group-hover:scale-105",
+              )}
+              sizes={
+                layout === "carousel"
+                  ? PRODUCT_CAROUSEL_CARD_SIZES
+                  : PRODUCT_GRID_CARD_SIZES
+              }
+            />
+            {secondaryImage && (
+              <Image
+                src={productCardImageUrl(secondaryImage, 800)}
+                srcSet={productCardSrcSet(secondaryImage)}
+                alt={`${product.productName} alternate angle`}
+                fill
+                className="object-cover opacity-0 scale-105 group-hover:opacity-100 group-hover:scale-100 transition-all duration-700 ease-out"
+                sizes={
+                  layout === "carousel"
+                    ? PRODUCT_CAROUSEL_CARD_SIZES
+                    : PRODUCT_GRID_CARD_SIZES
+                }
+              />
+            )}
+          </>
         ) : (
           <div className="w-full h-full flex items-center justify-center text-muted-foreground text-[10px] uppercase tracking-widest font-mono">
             {t("noImage")}
           </div>
         )}
 
-        {/* Wishlist Button */}
-        <div className="absolute top-2.5 right-2.5 z-20">
+        {/* Top-left Couture / Sizing Pill */}
+        <div className="absolute top-2.5 left-2.5 z-10 pointer-events-none">
+          <span className="inline-flex items-center px-2 py-0.5 bg-background/85 backdrop-blur-md border border-border/60 text-[8.5px] font-mono uppercase tracking-[0.2em] text-foreground/85">
+            {isSingleVariant ? "Ready Edit" : "Tailored Sizes"}
+          </span>
+        </div>
+
+        {/* Wishlist & Quick View Buttons */}
+        <div className="absolute top-2.5 right-2.5 z-20 flex flex-col gap-1.5">
           <WishlistButton
             item={{
               id: product.productId,
@@ -127,6 +163,19 @@ export function ProductCard({
               previewImage: productImage,
             }}
           />
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setQuickViewOpen(true);
+            }}
+            aria-label={`Quick view ${product.productName}`}
+            title="Quick View"
+            className="size-8 rounded-full bg-background/85 hover:bg-background backdrop-blur-md border border-border/60 flex items-center justify-center text-foreground/80 hover:text-foreground opacity-0 group-hover:opacity-100 transition-all shadow-xs"
+          >
+            <Eye className="size-3.5" />
+          </button>
         </div>
 
         {/* Add to Cart / Select Options hover button */}
@@ -204,5 +253,12 @@ export function ProductCard({
         </div>
       </div>
     </Link>
+    <QuickViewDialog
+      slug={product.slug}
+      productName={product.productName}
+      open={quickViewOpen}
+      onOpenChange={setQuickViewOpen}
+    />
+    </>
   );
 }

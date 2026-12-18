@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { truncateDescription } from "@/config/metadata";
 import { buildSearchInput } from "@/features/search/search-helpers";
-import { getLocale } from "@/paraglide/runtime";
+import { getCatalogLanguageCode } from "@/platform/i18n/catalog-language.server";
 import {
 	getActiveRegionOnServer,
 	getChannelTokenForRegion,
@@ -20,10 +20,10 @@ const collectionPageSchema = catalogSearchSchema.extend({
 export const getCollectionPageData = createServerFn({ method: "GET" })
 	.validator(collectionPageSchema)
 	.handler(async ({ data }) => {
-		const locale = getLocale();
 		const regionCode = data.region || getActiveRegionOnServer();
 		const channelToken = getChannelTokenForRegion(regionCode);
 		const regionConfig = getRegionConfig(regionCode);
+		const locale = getCatalogLanguageCode(regionConfig.defaultLanguageCode);
 		const currencyCode = regionConfig.currencyCode;
 
 		const productData = await queryOnServer(
