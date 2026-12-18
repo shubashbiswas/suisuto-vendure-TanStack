@@ -104,7 +104,7 @@ services:
       - "traefik.enable=true"
       - "traefik.docker.network=gateway_net"
       - "traefik.http.routers.suisuto-api.priority=100"
-      - "traefik.http.routers.suisuto-api.rule=(Host(`${STOREFRONT_DOMAIN:-suisuto.com}`) || Host(`www.${STOREFRONT_DOMAIN:-suisuto.com}`)) && (PathPrefix(`/shop-api`) || PathPrefix(`/admin-api`) || PathPrefix(`/dashboard`) || PathPrefix(`/assets`) || PathPrefix(`/health`))"
+      - "traefik.http.routers.suisuto-api.rule=(Host(`${STOREFRONT_DOMAIN:-suisuto.com}`) || Host(`www.${STOREFRONT_DOMAIN:-suisuto.com}`)) && (PathPrefix(`/shop-api`) || PathPrefix(`/admin-api`) || PathPrefix(`/dashboard`) || PathPrefix(`/assets/preview`) || PathPrefix(`/assets/source`) || PathPrefix(`/assets/cache`) || PathPrefix(`/health`))"
       - "traefik.http.routers.suisuto-api.entrypoints=websecure"
       - "traefik.http.routers.suisuto-api.tls.certresolver=letsencrypt"
       - "traefik.http.services.suisuto-api.loadbalancer.server.port=3000"
