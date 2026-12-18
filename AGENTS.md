@@ -129,3 +129,12 @@ Always run these verification commands before declaring work complete:
    ```bash
    cd apps/server && npx vendure migrate -r
    ```
+
+---
+
+## 6. Token-Efficient Verification & Search Hygiene
+
+- During iteration, run **`pnpm run verify:quick`** (builds workspace plugin packages, runs `test:geoip`, `test:multi-hub`, `test:multi-market`, and `storefront` typecheck cleanly with suppressed ANSI spinners).
+- Before final handoff, run **`pnpm run verify:full`** to execute all 4 checks above plus `storefront build`, `server build`, and `vendure migrate -r` with concise summary output instead of verbose build progress bars.
+- When searching with `grep`, always exclude generated and cached outputs (`--exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.output --exclude-dir=.tanstack --exclude='graphql-env.d.ts' --exclude='routeTree.gen.ts' --exclude='pnpm-lock.yaml'`).
+- Set `CI=true` or use `--progress=plain` / `--quiet` when running Docker/Compose builds from agent shells.

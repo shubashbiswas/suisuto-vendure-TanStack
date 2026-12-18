@@ -1,6 +1,8 @@
-# Dependencies
+# Dependencies & Lockfiles
 node_modules/
 .pnpm-store/
+package-lock.json
+pnpm-lock.yaml
 
 # Build Outputs & Framework Caches
 dist/
@@ -16,8 +18,25 @@ dev-dist/
 .turbo/
 .cache/
 
-# Compiled i18n Output
+# Compiled i18n, Router & GraphQL Generated Output
 src/paraglide/
+src/routeTree.gen.ts
+src/graphql-env.d.ts
+.upgrades/
+project.inlang/.lix/
+
+# Static Media & Fonts
+public/images/
+public/products/
+public/logos/
+**/*.png
+**/*.jpg
+**/*.jpeg
+**/*.webp
+**/*.gif
+**/*.woff
+**/*.woff2
+**/*.map
 
 # Testing Reports & Coverage
 coverage/
@@ -28,6 +47,9 @@ test-results/
 blob-report/
 
 # Secrets & Certificates
+.env
+.env.*
+!.env.example
 *.pem
 *.key
 *.cert

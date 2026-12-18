@@ -3,7 +3,15 @@
     "**/routeTree.gen.ts": true
   },
   "search.exclude": {
-    "**/routeTree.gen.ts": true
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/.output": true,
+    "**/.nitro": true,
+    "**/.tanstack": true,
+    "**/package-lock.json": true,
+    "**/src/paraglide": true,
+    "**/routeTree.gen.ts": true,
+    "**/graphql-env.d.ts": true
   },
   "files.readonlyInclude": {
     "**/routeTree.gen.ts": true

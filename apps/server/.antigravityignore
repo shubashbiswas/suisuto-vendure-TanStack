@@ -13,8 +13,17 @@ admin-ui/
 # Vendure Static Media & Email Dumps
 static/assets/**
 static/email/test-emails/**
+data/**
 .vendure/
 .tanstack/
+src/gql/graphql-env.d.ts
+src/gql/graphql.ts
+**/*.mmdb
+**/*.png
+**/*.jpg
+**/*.jpeg
+**/*.webp
+**/*.map
 
 # Database Files & Storage
 *.sqlite*
@@ -27,6 +36,9 @@ coverage/**
 .nyc_output/**
 
 # Secrets & Keys
+.env
+.env.*
+!.env.example
 *.pem
 *.key
 *.cert

@@ -20,16 +20,37 @@
 
 # Large Monorepo Lockfiles (prevents bloating search results with hundreds of thousands of lines)
 pnpm-lock.yaml
+**/pnpm-lock.yaml
 package-lock.json
+**/package-lock.json
 yarn.lock
+**/yarn.lock
 
 # Vendure Static Media, Temp & Email Dumps
 apps/server/static/assets/**
 apps/server/static/email/test-emails/**
+apps/server/data/**
 **/.vendure/**
+**/.upgrades/**
+**/.lix/**
 
-# Compiled i18n Output
+# Compiled i18n, Router & GraphQL Generated Dumps (Conserves Token Budget)
 **/src/paraglide/**
+**/routeTree.gen.ts
+**/graphql-env.d.ts
+**/src/gql/graphql.ts
+
+# Binary Media, Fonts & MaxMind Databases
+**/*.png
+**/*.jpg
+**/*.jpeg
+**/*.webp
+**/*.gif
+**/*.ico
+**/*.woff
+**/*.woff2
+**/*.ttf
+**/*.mmdb
 
 # Testing Reports, Traces & Coverage
 **/coverage/**
@@ -57,6 +78,11 @@ logs/**
 **/Thumbs.db
 
 # Secrets & Certificates
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+!**/.env.production.example
 **/*.pem
 **/*.key
 **/*.cert

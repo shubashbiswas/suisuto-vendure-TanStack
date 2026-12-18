@@ -15,7 +15,9 @@
     "start:storefront": "pnpm --filter storefront start",
     "test:geoip": "pnpm --filter @suisuto/vendure-geoip-plugin test",
     "test:multi-hub": "pnpm --filter @suisuto/vendure-multi-hub-plugin test",
-    "test:multi-market": "pnpm --filter @suisuto/vendure-multi-market-plugin test"
+    "test:multi-market": "pnpm --filter @suisuto/vendure-multi-market-plugin test",
+    "verify:quick": "node scripts/agent-verify.mjs quick",
+    "verify:full": "node scripts/agent-verify.mjs full"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.5",
