@@ -4,6 +4,15 @@
   "description": "Production-ready, modular hybrid GeoIP (MaxMind MMDB + IP-API fallback) plugin for Vendure",
   "author": "Suisuto",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shubashbiswas/suisuto-vendure-TanStack.git",
+    "directory": "apps/packages/geoip"
+  },
+  "bugs": {
+    "url": "https://github.com/shubashbiswas/suisuto-vendure-TanStack/issues"
+  },
+  "homepage": "https://github.com/shubashbiswas/suisuto-vendure-TanStack/tree/main/apps/packages/geoip#readme",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -19,7 +28,7 @@
     "dashboard"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node -e \"require('fs').cpSync('dashboard','dist/dashboard',{recursive:true})\"",
     "test": "ts-node -T tests/geoip.spec.ts"
   },
   "peerDependencies": {

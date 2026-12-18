@@ -145,12 +145,15 @@ export class GeoIpHybridService implements OnApplicationBootstrap {
     private maxmindReader: Reader<CountryResponse> | null = null;
     private maxmindInitPromise: Promise<Reader<CountryResponse> | null> | null = null;
     private loadedDbPath: string | null = null;
+    private loadedDbMtimeMs: number | null = null;
+    private lastMtimeCheckAt = 0;
     private cache = new Map<string, CacheEntry>();
     private readonly cacheTtlMs: number;
     private readonly failureTtlMs = 5 * 60 * 1000; // 5 mins for failed lookups
     private readonly maxCacheSize = 10000;
     private readonly customDbPath?: string;
     private readonly allowMockHeaders: boolean;
+    private readonly mockCountry?: string;
     private readonly defaultServiceConfig: GeoIpServiceToggles;
     private serviceConfig: GeoIpServiceToggles;
 
@@ -170,9 +173,8 @@ export class GeoIpHybridService implements OnApplicationBootstrap {
     ) {
         this.cacheTtlMs = options?.cacheTtlMs ?? 24 * 60 * 60 * 1000; // 24 hours
         this.customDbPath = options?.dbPath;
-        this.allowMockHeaders =
-            options?.allowMockHeaders ??
-            (process.env.APP_ENV !== 'production' && process.env.NODE_ENV !== 'production');
+        this.allowMockHeaders = options?.allowMockHeaders ?? false;
+        this.mockCountry = options?.mockCountry;
         this.defaultServiceConfig = sanitizeServiceToggles(DEFAULT_SERVICE_TOGGLES, options);
         this.serviceConfig = { ...this.defaultServiceConfig };
     }
@@ -293,7 +295,7 @@ export class GeoIpHybridService implements OnApplicationBootstrap {
             const mock =
                 getHeader('x-mock-country') ||
                 getHeader('x-suisuto-mock-country') ||
-                process.env.DEV_MOCK_COUNTRY;
+                this.mockCountry;
             if (isValidIsoCountry(mock)) {
                 this.tier0Hits++;
                 return (mock as string).trim().toUpperCase();
@@ -518,7 +520,6 @@ export class GeoIpHybridService implements OnApplicationBootstrap {
         if (!dbPath) {
             const candidates = [
                 this.customDbPath,
-                process.env.MAXMIND_DB_PATH,
                 'data/GeoLite2-Country.mmdb',
                 'apps/server/data/GeoLite2-Country.mmdb',
                 './GeoLite2-Country.mmdb',
@@ -618,13 +619,27 @@ export class GeoIpHybridService implements OnApplicationBootstrap {
     }
 
     private async getMaxMindReader(): Promise<Reader<CountryResponse> | null> {
-        if (this.maxmindReader) return this.maxmindReader;
+        if (this.maxmindReader && this.loadedDbPath) {
+            const now = Date.now();
+            if (now - this.lastMtimeCheckAt > 30_000) {
+                this.lastMtimeCheckAt = now;
+                try {
+                    const stats = fs.statSync(this.loadedDbPath);
+                    if (this.loadedDbMtimeMs !== null && stats.mtimeMs !== this.loadedDbMtimeMs) {
+                        this.maxmindReader = await maxmind.open<CountryResponse>(this.loadedDbPath);
+                        this.loadedDbMtimeMs = stats.mtimeMs;
+                    }
+                } catch {
+                    // Keep current in-memory reader if stat/reload fails transiently
+                }
+            }
+            return this.maxmindReader;
+        }
         if (this.maxmindInitPromise) return this.maxmindInitPromise;
 
         this.maxmindInitPromise = (async () => {
             const candidates = [
                 this.customDbPath,
-                process.env.MAXMIND_DB_PATH,
                 'data/GeoLite2-Country.mmdb',
                 'apps/server/data/GeoLite2-Country.mmdb',
                 '/data/GeoLite2-Country.mmdb',
@@ -637,6 +652,8 @@ export class GeoIpHybridService implements OnApplicationBootstrap {
                     if (fs.existsSync(p)) {
                         this.maxmindReader = await maxmind.open<CountryResponse>(p);
                         this.loadedDbPath = p;
+                        this.loadedDbMtimeMs = fs.statSync(p).mtimeMs;
+                        this.lastMtimeCheckAt = Date.now();
                         return this.maxmindReader;
                     }
                 } catch {
@@ -723,10 +740,12 @@ export class GeoIpHybridService implements OnApplicationBootstrap {
      */
     async reloadReader(dbPath?: string): Promise<boolean> {
         try {
-            const p = dbPath || this.loadedDbPath || process.env.MAXMIND_DB_PATH || 'data/GeoLite2-Country.mmdb';
+            const p = dbPath || this.loadedDbPath || this.customDbPath || 'data/GeoLite2-Country.mmdb';
             if (fs.existsSync(p)) {
                 this.maxmindReader = await maxmind.open<CountryResponse>(p);
                 this.loadedDbPath = p;
+                this.loadedDbMtimeMs = fs.statSync(p).mtimeMs;
+                this.lastMtimeCheckAt = Date.now();
                 return true;
             }
         } catch {

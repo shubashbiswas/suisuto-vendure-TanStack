@@ -8,7 +8,6 @@ import {
     Search,
     CheckCircle2,
     AlertCircle,
-    ArrowRight,
     Server,
     Clock,
     RefreshCw,
@@ -18,8 +17,6 @@ import {
     Sparkles,
     RotateCcw,
     X,
-    Filter,
-    ExternalLink,
     Check,
     MapPin,
     Terminal,
@@ -27,7 +24,6 @@ import {
     Coins,
     Languages,
     Compass,
-    HardDrive,
     DownloadCloud,
 } from 'lucide-react';
 

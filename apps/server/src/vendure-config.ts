@@ -98,14 +98,6 @@ export const config: VendureConfig = {
     customFields: {
         Product: [
             {
-                name: 'originHub',
-                type: 'string',
-                public: true,
-                nullable: true,
-                defaultValue: '',
-                description: [{ languageCode: LanguageCode.en, value: 'Origin supply hub code or identifier (e.g. BD_HUB, IN_HUB, AE_HUB, etc.)' }],
-            },
-            {
                 name: 'fabricCareGuide',
                 type: 'text',
                 public: true,
@@ -195,50 +187,6 @@ export const config: VendureConfig = {
                 nullable: true,
                 description: [{ languageCode: LanguageCode.en, value: 'Aadhaar / PAN / Passport for Indian Customs imports' }],
             },
-            {
-                name: 'isMultiHubOrder',
-                type: 'boolean',
-                public: true,
-                defaultValue: false,
-            },
-        ],
-        StockLocation: [
-            {
-                name: 'hubCode',
-                type: 'string',
-                public: true,
-                nullable: true,
-                description: [{ languageCode: LanguageCode.en, value: 'Hub identifier code (e.g. BD_HUB, IN_HUB, DUAL_HUB)' }],
-            },
-            {
-                name: 'countryCode',
-                type: 'string',
-                public: true,
-                nullable: true,
-                description: [{ languageCode: LanguageCode.en, value: '2-letter ISO country code (e.g. BD, IN)' }],
-            },
-            {
-                name: 'domesticCarrier',
-                type: 'string',
-                public: true,
-                nullable: true,
-                description: [{ languageCode: LanguageCode.en, value: 'Domestic courier (e.g. Pathao, Delhivery)' }],
-            },
-            {
-                name: 'crossBorderCarrier',
-                type: 'string',
-                public: true,
-                nullable: true,
-                description: [{ languageCode: LanguageCode.en, value: 'Cross-border courier (e.g. DHL Express)' }],
-            },
-            {
-                name: 'standardTransitDays',
-                type: 'int',
-                public: true,
-                nullable: true,
-                defaultValue: 3,
-                description: [{ languageCode: LanguageCode.en, value: 'Standard delivery timeframe in days' }],
-            },
         ],
     },
     plugins: [
@@ -297,10 +245,18 @@ export const config: VendureConfig = {
         }),
         GeoIpPlugin.init({
             fallbackApiEnabled: true,
+            dbPath: process.env.MAXMIND_DB_PATH,
+            licenseKey: process.env.MAXMIND_LICENSE_KEY,
+            downloadUrl: process.env.MAXMIND_DOWNLOAD_URL,
+            allowMockHeaders: IS_DEV,
+            mockCountry: process.env.DEV_MOCK_COUNTRY,
         }),
-        MultiHubPlugin,
+        MultiHubPlugin.init(),
         MultiMarketPlugin.init({
             defaultMarketCode: 'global',
+            allowMockHeaders: IS_DEV,
+            storefrontRevalidateUrl: `${(process.env.STOREFRONT_URL || storefrontPublicUrl).replace(/\/+$/, '')}/api/revalidate`,
+            revalidateSecret: process.env.REVALIDATION_SECRET,
         }),
     ],
 };

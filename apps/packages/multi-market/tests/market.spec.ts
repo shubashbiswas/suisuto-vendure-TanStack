@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert';
 import { Market } from '../entities/market.entity';
-import { HeaderGeoProvider, GeoIpService } from '../services/geo-ip.service';
-import { MarketService } from '../services/market.service';
+import { HeaderGeoProvider, GeoIpService, isIpInCidrs } from '../services/geo-ip.service';
+import { MarketService, isSearchCrawlerUserAgent } from '../services/market.service';
 import { RequestContext } from '@vendure/core';
 
 // Mock TransactionalConnection
@@ -167,7 +167,7 @@ describe('Multi-Market Plugin Test Suite', () => {
     };
 
     const ctx = RequestContext.empty();
-    const geoService = new GeoIpService();
+    const geoService = new GeoIpService({ allowMockHeaders: true });
     const mockConn = new MockConnection([...mockMarkets]);
     const service = new MarketService(mockConn as any, geoService, mockChannelService as any, mockEventBus as any);
 
@@ -618,6 +618,173 @@ describe('Multi-Market Plugin Test Suite', () => {
                     message: /URL prefix cannot contain directory traversal '\.\.'/,
                 }
             );
+        });
+    });
+
+    describe('10. Geo Regional Router (wordpress-multisite-redirect parity)', () => {
+        it('enforces strict root-only scope: never redirects regional routes, products, cart, or checkout', async () => {
+            for (const path of ['/in/', '/bd/products/jamdani', '/products/silk', '/cart', '/checkout', '/api/health']) {
+                const res = await service.evaluateRootRouting(ctx, {
+                    urlPath: path,
+                    req: { headers: { 'cf-ipcountry': 'BD' } },
+                });
+                assert.strictEqual(res.action, 'NONE', `Expected NONE for ${path}`);
+                assert.strictEqual(res.reason, 'OUT_OF_SCOPE');
+            }
+        });
+
+        it('performs Immediate 302 redirect on / for matching GeoIP country & cluster', async () => {
+            const bdRes = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                req: { headers: { 'cf-ipcountry': 'BD' } },
+            });
+            assert.strictEqual(bdRes.action, 'REDIRECT');
+            assert.strictEqual(bdRes.statusCode, 302);
+            assert.strictEqual(bdRes.targetMarketCode, 'bd');
+            assert.strictEqual(bdRes.targetUrl, '/bd/');
+            assert.strictEqual(bdRes.matchedStrategy, 'GEO_RECOMMENDATION');
+            assert.match(bdRes.cacheControl, /no-store/);
+
+            // Cluster match (DE -> EU created in Suite 6)
+            const deRes = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                req: { headers: { 'cf-ipcountry': 'DE' } },
+            });
+            assert.strictEqual(deRes.action, 'REDIRECT');
+            assert.strictEqual(deRes.targetMarketCode, 'eu');
+            assert.strictEqual(deRes.targetUrl, '/eu/');
+        });
+
+        it('keeps unknown/unsupported countries on global root /', async () => {
+            const res = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                req: { headers: { 'cf-ipcountry': 'BR' } },
+            });
+            assert.strictEqual(res.action, 'NONE');
+            assert.strictEqual(res.reason, 'GLOBAL_FALLBACK');
+        });
+
+        it('honors preferred_market cookie over GeoIP (including global stay-on-root)', async () => {
+            // Visitor is in BD, but saved preference is 'in' -> redirects to /in/
+            const overrideIn = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                preferenceCode: 'in',
+                req: { headers: { 'cf-ipcountry': 'BD' } },
+            });
+            assert.strictEqual(overrideIn.action, 'REDIRECT');
+            assert.strictEqual(overrideIn.targetMarketCode, 'in');
+            assert.strictEqual(overrideIn.targetUrl, '/in/');
+            assert.strictEqual(overrideIn.matchedStrategy, 'PERSISTED_PREFERENCE');
+
+            // Visitor is in BD, saved preference is 'global' -> stays on /
+            const stayGlobal = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                preferenceCode: 'global',
+                req: { headers: { 'cf-ipcountry': 'BD' } },
+            });
+            assert.strictEqual(stayGlobal.action, 'NONE');
+            assert.strictEqual(stayGlobal.reason, 'PREFERENCE_GLOBAL');
+
+            // Invalid/non-existent preference cookie falls back safely to GeoIP
+            const invalidPref = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                preferenceCode: 'non-existent',
+                req: { headers: { 'cf-ipcountry': 'BD' } },
+            });
+            assert.strictEqual(invalidPref.action, 'REDIRECT');
+            assert.strictEqual(invalidPref.targetMarketCode, 'bd');
+        });
+
+        it('excludes search engine crawlers and skipredirect query param on /', async () => {
+            assert.strictEqual(isSearchCrawlerUserAgent('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'), true);
+            assert.strictEqual(isSearchCrawlerUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'), false);
+
+            const botRes = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)',
+                req: { headers: { 'cf-ipcountry': 'BD' } },
+            });
+            assert.strictEqual(botRes.action, 'NONE');
+            assert.strictEqual(botRes.reason, 'CRAWLER_EXCLUDED');
+            assert.strictEqual(botRes.isCrawler, true);
+
+            const skipRes = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                skipRedirect: true,
+                req: { headers: { 'cf-ipcountry': 'BD' } },
+            });
+            assert.strictEqual(skipRes.action, 'NONE');
+            assert.strictEqual(skipRes.reason, 'SKIP_PARAM');
+        });
+
+        it('switches between Immediate 302 and Geo-Prompt modes dynamically', async () => {
+            await service.updateRoutingSettings(ctx, {
+                routingMode: 'prompt',
+                redirectStatusCode: 307,
+            });
+            const promptRes = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                req: { headers: { 'cf-ipcountry': 'IN' } },
+            });
+            assert.strictEqual(promptRes.action, 'PROMPT');
+            assert.strictEqual(promptRes.reason, 'GEO_PROMPT');
+            assert.strictEqual(promptRes.targetMarketCode, 'in');
+            assert.strictEqual(promptRes.statusCode, undefined);
+
+            await service.updateRoutingSettings(ctx, {
+                routingMode: 'immediate',
+                redirectStatusCode: 307,
+            });
+            const immediateRes = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                req: { headers: { 'cf-ipcountry': 'IN' } },
+            });
+            assert.strictEqual(immediateRes.action, 'REDIRECT');
+            assert.strictEqual(immediateRes.statusCode, 307);
+
+            // Reset to default 302 immediate
+            await service.updateRoutingSettings(ctx, {
+                routingMode: 'immediate',
+                redirectStatusCode: 302,
+            });
+        });
+
+        it('verifies trustedProxyCidrs for IPv4 & IPv6 to prevent GeoIP header spoofing', async () => {
+            assert.strictEqual(isIpInCidrs('173.245.48.12', ['173.245.48.0/20']), true);
+            assert.strictEqual(isIpInCidrs('203.0.113.5', ['173.245.48.0/20']), false);
+            assert.strictEqual(isIpInCidrs('2400:cb00::1', ['2400:cb00::/32']), true);
+            assert.strictEqual(isIpInCidrs('::ffff:173.245.48.12', ['173.245.48.0/20']), true);
+
+            await service.updateRoutingSettings(ctx, {
+                trustedProxyCidrs: ['10.0.0.0/8'],
+            });
+
+            // Untrusted remote IP sending CF-IPCountry is ignored
+            const spoofed = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                req: {
+                    ip: '198.51.100.25',
+                    headers: { 'cf-ipcountry': 'BD' },
+                },
+            });
+            assert.strictEqual(spoofed.action, 'NONE');
+            assert.strictEqual(spoofed.reason, 'GLOBAL_FALLBACK');
+
+            // Trusted proxy IP sending CF-IPCountry succeeds
+            const trusted = await service.evaluateRootRouting(ctx, {
+                urlPath: '/',
+                req: {
+                    ip: '10.1.2.3',
+                    headers: { 'cf-ipcountry': 'BD' },
+                },
+            });
+            assert.strictEqual(trusted.action, 'REDIRECT');
+            assert.strictEqual(trusted.targetMarketCode, 'bd');
+
+            // Reset trustedProxyCidrs
+            await service.updateRoutingSettings(ctx, {
+                trustedProxyCidrs: [],
+            });
         });
     });
 });

@@ -73,9 +73,51 @@ export const marketAdminApiSchema: any = gql`
         message: String
     }
 
+    type MarketRoutingSettings {
+        enabled: Boolean!
+        routingMode: String!
+        redirectStatusCode: Int!
+        preferenceCookieName: String!
+        preferenceCookieMaxAgeDays: Int!
+        skipCrawlers: Boolean!
+        trustedProxyCidrs: [String!]!
+        bypassQueryParam: String!
+    }
+
+    input UpdateMarketRoutingSettingsInput {
+        enabled: Boolean
+        routingMode: String
+        redirectStatusCode: Int
+        preferenceCookieName: String
+        preferenceCookieMaxAgeDays: Int
+        skipCrawlers: Boolean
+        trustedProxyCidrs: [String!]
+        bypassQueryParam: String
+    }
+
+    type RootRoutingDecision {
+        action: String!
+        reason: String!
+        statusCode: Int
+        targetMarketCode: String
+        targetUrl: String
+        detectedCountry: String
+        matchedStrategy: String
+        isCrawler: Boolean!
+        cacheControl: String!
+    }
+
     extend type Query {
         adminMarkets(enabledOnly: Boolean): [Market!]!
         adminMarket(id: ID!): Market
+        adminMarketRoutingSettings: MarketRoutingSettings!
+        simulateRootRouting(
+            urlPath: String
+            preferenceCode: String
+            countryCode: String
+            userAgent: String
+            skipRedirect: Boolean
+        ): RootRoutingDecision!
     }
 
     extend type Mutation {
@@ -83,5 +125,6 @@ export const marketAdminApiSchema: any = gql`
         updateMarket(input: UpdateMarketInput!): Market!
         deleteMarket(id: ID!): MarketDeletionResponse!
         seedDefaultMarkets: [Market!]!
+        updateMarketRoutingSettings(input: UpdateMarketRoutingSettingsInput!): MarketRoutingSettings!
     }
 `;

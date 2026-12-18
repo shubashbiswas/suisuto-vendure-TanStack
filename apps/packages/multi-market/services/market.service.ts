@@ -3,14 +3,22 @@ import {
     ChannelService,
     EventBus,
     ID,
+    Permission,
     RequestContext,
+    SettingsStoreScopes,
+    SettingsStoreService,
     TransactionalConnection,
     UserInputError,
 } from '@vendure/core';
 import {
+    CRAWLER_USER_AGENT_PATTERNS,
     DEFAULT_CACHE_TTL_MS,
     DEFAULT_MARKET_CODE,
+    DEFAULT_ROUTING_SETTINGS,
     MULTI_MARKET_OPTIONS,
+    MULTI_MARKET_ROUTING_FIELD,
+    MULTI_MARKET_ROUTING_KEY,
+    MULTI_MARKET_SETTINGS_NAMESPACE,
 } from '../constants/market.constants';
 import { Market } from '../entities/market.entity';
 import { MarketEvent } from '../events/market.event';
@@ -20,11 +28,78 @@ import {
     MarketDeletionResult,
     MarketRecommendation,
     MarketResolutionResult,
+    MarketRoutingSettings,
     MarketSwitchResult,
     MultiMarketPluginOptions,
+    RedirectStatusCode,
+    RootRoutingDecision,
     UpdateMarketInput,
+    UpdateMarketRoutingSettingsInput,
 } from '../types/market.types';
 import { GeoIpService } from './geo-ip.service';
+
+const NO_CACHE_HEADER = 'no-store, no-cache, must-revalidate, max-age=0';
+
+function sanitizeRoutingSettings(
+    base: MarketRoutingSettings,
+    overrides?: Partial<MarketRoutingSettings> | null
+): MarketRoutingSettings {
+    if (!overrides || typeof overrides !== 'object') {
+        return { ...base, trustedProxyCidrs: [...base.trustedProxyCidrs] };
+    }
+    const next: MarketRoutingSettings = {
+        ...base,
+        trustedProxyCidrs: [...base.trustedProxyCidrs],
+    };
+    if (typeof overrides.enabled === 'boolean') {
+        next.enabled = overrides.enabled;
+    }
+    if (overrides.routingMode === 'immediate' || overrides.routingMode === 'prompt') {
+        next.routingMode = overrides.routingMode;
+    }
+    if (
+        overrides.redirectStatusCode === 302 ||
+        overrides.redirectStatusCode === 303 ||
+        overrides.redirectStatusCode === 307
+    ) {
+        next.redirectStatusCode = overrides.redirectStatusCode as RedirectStatusCode;
+    }
+    if (
+        typeof overrides.preferenceCookieName === 'string' &&
+        /^[a-zA-Z0-9_-]{1,64}$/.test(overrides.preferenceCookieName.trim())
+    ) {
+        next.preferenceCookieName = overrides.preferenceCookieName.trim();
+    }
+    if (
+        typeof overrides.preferenceCookieMaxAgeDays === 'number' &&
+        Number.isFinite(overrides.preferenceCookieMaxAgeDays) &&
+        overrides.preferenceCookieMaxAgeDays >= 0 &&
+        overrides.preferenceCookieMaxAgeDays <= 3650
+    ) {
+        next.preferenceCookieMaxAgeDays = Math.floor(overrides.preferenceCookieMaxAgeDays);
+    }
+    if (typeof overrides.skipCrawlers === 'boolean') {
+        next.skipCrawlers = overrides.skipCrawlers;
+    }
+    if (Array.isArray(overrides.trustedProxyCidrs)) {
+        next.trustedProxyCidrs = overrides.trustedProxyCidrs
+            .map(c => String(c || '').trim())
+            .filter(Boolean);
+    }
+    if (
+        typeof overrides.bypassQueryParam === 'string' &&
+        /^[a-zA-Z0-9_-]{1,50}$/.test(overrides.bypassQueryParam.trim())
+    ) {
+        next.bypassQueryParam = overrides.bypassQueryParam.trim();
+    }
+    return next;
+}
+
+export function isSearchCrawlerUserAgent(userAgent?: string | null): boolean {
+    if (!userAgent || typeof userAgent !== 'string') return false;
+    const ua = userAgent.toLowerCase();
+    return CRAWLER_USER_AGENT_PATTERNS.some(pattern => ua.includes(pattern));
+}
 
 @Injectable()
 export class MarketService {
@@ -35,6 +110,8 @@ export class MarketService {
 
     private readonly cacheTtlMs: number;
     private readonly defaultMarketCode: string;
+    private readonly defaultRoutingSettings: MarketRoutingSettings;
+    private routingSettingsCache: { timestamp: number; settings: MarketRoutingSettings } | null = null;
 
     constructor(
         private connection: TransactionalConnection,
@@ -43,10 +120,76 @@ export class MarketService {
         @Optional() private eventBus?: EventBus,
         @Optional()
         @Inject(MULTI_MARKET_OPTIONS)
-        private options?: MultiMarketPluginOptions
+        options?: MultiMarketPluginOptions,
+        @Optional() private settingsStoreService?: SettingsStoreService
     ) {
         this.cacheTtlMs = options?.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
         this.defaultMarketCode = options?.defaultMarketCode ?? DEFAULT_MARKET_CODE;
+        this.defaultRoutingSettings = sanitizeRoutingSettings(
+            DEFAULT_ROUTING_SETTINGS,
+            options?.routingSettings
+        );
+    }
+
+    private ensureRoutingSettingsFieldRegistered(): void {
+        if (!this.settingsStoreService) return;
+        if (!this.settingsStoreService.getFieldDefinition(MULTI_MARKET_ROUTING_KEY)) {
+            this.settingsStoreService.register({
+                namespace: MULTI_MARKET_SETTINGS_NAMESPACE,
+                fields: [
+                    {
+                        name: MULTI_MARKET_ROUTING_FIELD,
+                        scope: SettingsStoreScopes.global,
+                        requiresPermission: Permission.SuperAdmin,
+                    },
+                ],
+            });
+        }
+    }
+
+    async getRoutingSettings(ctx: RequestContext): Promise<MarketRoutingSettings> {
+        const now = Date.now();
+        if (this.routingSettingsCache && now - this.routingSettingsCache.timestamp < this.cacheTtlMs) {
+            return {
+                ...this.routingSettingsCache.settings,
+                trustedProxyCidrs: [...this.routingSettingsCache.settings.trustedProxyCidrs],
+            };
+        }
+
+        let resolved = sanitizeRoutingSettings(this.defaultRoutingSettings);
+        if (this.settingsStoreService) {
+            try {
+                this.ensureRoutingSettingsFieldRegistered();
+                const stored = await this.settingsStoreService.get<Partial<MarketRoutingSettings>>(
+                    ctx,
+                    MULTI_MARKET_ROUTING_KEY
+                );
+                if (stored && typeof stored === 'object') {
+                    resolved = sanitizeRoutingSettings(this.defaultRoutingSettings, stored);
+                }
+            } catch {
+                // Keep defaults if SettingsStore is unavailable
+            }
+        }
+
+        this.routingSettingsCache = { timestamp: now, settings: resolved };
+        return { ...resolved, trustedProxyCidrs: [...resolved.trustedProxyCidrs] };
+    }
+
+    async updateRoutingSettings(
+        ctx: RequestContext,
+        input: UpdateMarketRoutingSettingsInput
+    ): Promise<MarketRoutingSettings> {
+        const current = await this.getRoutingSettings(ctx);
+        const updated = sanitizeRoutingSettings(current, input);
+
+        if (this.settingsStoreService) {
+            this.ensureRoutingSettingsFieldRegistered();
+            await this.settingsStoreService.set(ctx, MULTI_MARKET_ROUTING_KEY, updated);
+        }
+
+        this.routingSettingsCache = { timestamp: Date.now(), settings: updated };
+        return { ...updated, trustedProxyCidrs: [...updated.trustedProxyCidrs] };
     }
 
     /**
@@ -154,6 +297,7 @@ export class MarketService {
 
     public clearCache(): void {
         this.cache = null;
+        this.routingSettingsCache = null;
     }
 
     /**
@@ -345,7 +489,11 @@ export class MarketService {
         // 4. Geo-IP recommendation (checks direct countryCode and regional supportedCountryCodes clusters)
         const request = options.req || (ctx as any).req;
         if (request) {
-            const detectedCountry = await this.geoIpService.getCountry(request);
+            const routingSettings = await this.getRoutingSettings(ctx);
+            const detectedCountry = await this.geoIpService.getCountry(
+                request,
+                routingSettings.trustedProxyCidrs
+            );
             if (detectedCountry) {
                 const geoMatch = markets.find(m => {
                     const matchesPrimary =
@@ -402,7 +550,11 @@ export class MarketService {
         req?: unknown
     ): Promise<MarketRecommendation> {
         const request = req || (ctx as any).req;
-        const countryCode = await this.geoIpService.getCountry(request);
+        const routingSettings = await this.getRoutingSettings(ctx);
+        const countryCode = await this.geoIpService.getCountry(
+            request,
+            routingSettings.trustedProxyCidrs
+        );
         if (!countryCode) {
             return {
                 isRecommendedDifferentFromCurrent: false,
@@ -593,16 +745,17 @@ export class MarketService {
             isDefault: input.isDefault ?? false,
         });
 
-        const executeWork = async () => {
+        const executeWork = async (txCtx: RequestContext) => {
+            const txRepo = this.connection.getRepository(txCtx, Market);
             if (input.isDefault) {
-                await repo.createQueryBuilder().update(Market).set({ isDefault: false }).execute();
+                await txRepo.createQueryBuilder().update(Market).set({ isDefault: false }).execute();
             }
-            return repo.save(market);
+            return txRepo.save(market);
         };
 
         const saved = typeof (this.connection as any).withTransaction === 'function'
             ? await (this.connection as any).withTransaction(ctx, executeWork)
-            : await executeWork();
+            : await executeWork(ctx);
 
         this.clearCache();
 
@@ -696,19 +849,20 @@ export class MarketService {
         if (input.content !== undefined) market.content = input.content;
         if (input.seo !== undefined) market.seo = input.seo;
 
-        const executeWork = async () => {
+        const executeWork = async (txCtx: RequestContext) => {
+            const txRepo = this.connection.getRepository(txCtx, Market);
             if (input.isDefault) {
-                await repo.createQueryBuilder().update(Market).set({ isDefault: false }).execute();
+                await txRepo.createQueryBuilder().update(Market).set({ isDefault: false }).execute();
                 market.isDefault = true;
             } else if (input.isDefault === false) {
                 market.isDefault = false;
             }
-            return repo.save(market);
+            return txRepo.save(market);
         };
 
         const saved = typeof (this.connection as any).withTransaction === 'function'
             ? await (this.connection as any).withTransaction(ctx, executeWork)
-            : await executeWork();
+            : await executeWork(ctx);
         this.clearCache();
 
         if (this.eventBus) {
@@ -838,5 +992,184 @@ export class MarketService {
 
         this.clearCache();
         return saved;
+    }
+
+    /**
+     * Evaluates Geo Regional Router rules (ported from wordpress-multisite-redirect):
+     * 1. Strict root-only scope enforcement (only exact '/' is eligible).
+     * 2. Skip query parameter (?skipredirect) and crawler exclusion (Googlebot, Bingbot, etc.).
+     * 3. Saved preference cookie (preferred_market) overrides GeoIP ('global' stays on '/').
+     * 4. GeoIP country / cluster matching routes either via Immediate 302 or Geo-Prompt mode.
+     * 5. Unknown/unsupported countries remain safely on '/'.
+     */
+    async evaluateRootRouting(
+        ctx: RequestContext,
+        options: {
+            urlPath?: string;
+            preferenceCode?: string;
+            userAgent?: string;
+            skipRedirect?: boolean;
+            countryCodeOverride?: string;
+            req?: unknown;
+        }
+    ): Promise<RootRoutingDecision> {
+        const settings = await this.getRoutingSettings(ctx);
+        const request = options.req || (ctx as any).req;
+        const ua =
+            options.userAgent ??
+            (request && typeof request === 'object'
+                ? (() => {
+                      const headers = (request as any).headers || {};
+                      return typeof headers.get === 'function'
+                          ? headers.get('user-agent')
+                          : headers['user-agent'] || headers['User-Agent'];
+                  })()
+                : undefined);
+        const isCrawler = isSearchCrawlerUserAgent(ua);
+
+        // Normalize path: strip query/hash and trailing slashes; only exact '/' is in scope
+        const rawPath = (options.urlPath || '/').split('?')[0].split('#')[0].trim();
+        const normalizedPath = rawPath === '' || rawPath === '/' ? '/' : `/${rawPath.replace(/^\/+|\/+$/g, '')}`;
+
+        if (normalizedPath !== '/') {
+            return {
+                action: 'NONE',
+                reason: 'OUT_OF_SCOPE',
+                isCrawler,
+                cacheControl: '',
+            };
+        }
+
+        if (!settings.enabled) {
+            return {
+                action: 'NONE',
+                reason: 'DISABLED',
+                isCrawler,
+                cacheControl: '',
+            };
+        }
+
+        if (options.skipRedirect) {
+            return {
+                action: 'NONE',
+                reason: 'SKIP_PARAM',
+                isCrawler,
+                cacheControl: NO_CACHE_HEADER,
+            };
+        }
+
+        if (settings.skipCrawlers && isCrawler) {
+            return {
+                action: 'NONE',
+                reason: 'CRAWLER_EXCLUDED',
+                isCrawler: true,
+                cacheControl: NO_CACHE_HEADER,
+            };
+        }
+
+        const markets = await this.findAll(ctx, true);
+        const defaultMarket = await this.getDefaultMarket(ctx, markets);
+        const rootMarket =
+            markets.find(m => !(m.urlPrefix || '').trim().replace(/^\/+|\/+$/g, '')) ||
+            defaultMarket;
+
+        const formatTargetUrl = (market: Market): string => {
+            const prefix = (market.urlPrefix || '').trim().replace(/^\/+|\/+$/g, '');
+            return prefix ? `/${prefix}/` : '/';
+        };
+
+        // 1. Saved Visitor Preference (preferred_market) — always overrides GeoIP
+        const prefCode = (options.preferenceCode || '').trim().toLowerCase();
+        if (prefCode) {
+            const prefMarket = markets.find(m => m.code.toLowerCase() === prefCode);
+            if (prefMarket) {
+                const prefPrefix = (prefMarket.urlPrefix || '').trim().replace(/^\/+|\/+$/g, '');
+                if (!prefPrefix || (rootMarket && prefMarket.code === rootMarket.code)) {
+                    return {
+                        action: 'NONE',
+                        reason: 'PREFERENCE_GLOBAL',
+                        targetMarketCode: prefMarket.code,
+                        targetUrl: '/',
+                        matchedStrategy: 'PERSISTED_PREFERENCE',
+                        isCrawler: false,
+                        cacheControl: NO_CACHE_HEADER,
+                    };
+                }
+
+                const isImmediate = settings.routingMode === 'immediate';
+                return {
+                    action: isImmediate ? 'REDIRECT' : 'PROMPT',
+                    reason: isImmediate ? 'PREFERENCE_REDIRECT' : 'PREFERENCE_PROMPT',
+                    statusCode: isImmediate ? settings.redirectStatusCode : undefined,
+                    targetMarketCode: prefMarket.code,
+                    targetUrl: formatTargetUrl(prefMarket),
+                    matchedStrategy: 'PERSISTED_PREFERENCE',
+                    isCrawler: false,
+                    cacheControl: NO_CACHE_HEADER,
+                };
+            }
+            // Invalid/disabled preference cookie is ignored safely (falls through to GeoIP)
+        }
+
+        // 2. GeoIP country / cluster matching
+        let detectedCountry = options.countryCodeOverride
+            ? options.countryCodeOverride.trim().toUpperCase()
+            : null;
+
+        if (detectedCountry && !/^[A-Z]{2}$/.test(detectedCountry)) {
+            detectedCountry = null;
+        }
+
+        if (!detectedCountry && request) {
+            detectedCountry = await this.geoIpService.getCountry(
+                request,
+                settings.trustedProxyCidrs
+            );
+        }
+
+        if (detectedCountry) {
+            const matchedMarket = markets.find(m => {
+                const matchesPrimary =
+                    m.countryCode &&
+                    m.countryCode.trim().toUpperCase() === detectedCountry;
+                const matchesCluster =
+                    m.supportedCountryCodes &&
+                    Array.isArray(m.supportedCountryCodes) &&
+                    m.supportedCountryCodes.some(
+                        c => (c || '').trim().toUpperCase() === detectedCountry
+                    );
+                return matchesPrimary || matchesCluster;
+            });
+
+            if (matchedMarket) {
+                const targetPrefix = (matchedMarket.urlPrefix || '').trim().replace(/^\/+|\/+$/g, '');
+                if (targetPrefix && (!rootMarket || matchedMarket.code !== rootMarket.code)) {
+                    const isImmediate = settings.routingMode === 'immediate';
+                    return {
+                        action: isImmediate ? 'REDIRECT' : 'PROMPT',
+                        reason: isImmediate ? 'GEO_REDIRECT' : 'GEO_PROMPT',
+                        statusCode: isImmediate ? settings.redirectStatusCode : undefined,
+                        targetMarketCode: matchedMarket.code,
+                        targetUrl: formatTargetUrl(matchedMarket),
+                        detectedCountry,
+                        matchedStrategy: 'GEO_RECOMMENDATION',
+                        isCrawler: false,
+                        cacheControl: NO_CACHE_HEADER,
+                    };
+                }
+            }
+        }
+
+        // 3. Fallback: remain on global root '/'
+        return {
+            action: 'NONE',
+            reason: 'GLOBAL_FALLBACK',
+            targetMarketCode: rootMarket?.code || this.defaultMarketCode,
+            targetUrl: '/',
+            detectedCountry: detectedCountry || undefined,
+            matchedStrategy: 'GLOBAL_FALLBACK',
+            isCrawler: false,
+            cacheControl: NO_CACHE_HEADER,
+        };
     }
 }

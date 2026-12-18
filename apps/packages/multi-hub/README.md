@@ -21,9 +21,10 @@ apps/packages/multi-hub/
 ├── services/           # Fulfillment splitting and stock query services
 ├── shipping/           # Dynamic split-shipping calculator & eligibility checker
 ├── strategies/         # MultiHubStockLocationStrategy
-├── tests/              # Jest unit test suite (17 tests)
+├── tests/              # Unit test suite (17 tests)
 ├── types/              # Hub metadata and GraphQL typings
-├── multi-hub.plugin.ts # Plugin bootstrap & UI extension registration
+├── index.ts            # Package entry point
+├── multi-hub.plugin.ts # Plugin bootstrap, custom fields & UI extension registration
 ├── package.json
 └── README.md           # Documentation & SOPs
 ```

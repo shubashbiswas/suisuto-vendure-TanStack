@@ -1,13 +1,21 @@
-import { OnApplicationBootstrap } from '@nestjs/common';
+import { Inject, OnApplicationBootstrap, OnModuleInit, Optional } from '@nestjs/common';
 import {
     ChannelEvent,
     EventBus,
+    JobQueue,
+    JobQueueService,
     Logger,
+    Permission,
     PluginCommonModule,
+    SettingsStoreScopes,
     Type,
     VendurePlugin,
 } from '@vendure/core';
-import { MULTI_MARKET_OPTIONS } from './constants/market.constants';
+import {
+    MULTI_MARKET_OPTIONS,
+    MULTI_MARKET_ROUTING_FIELD,
+    MULTI_MARKET_SETTINGS_NAMESPACE,
+} from './constants/market.constants';
 import { Market } from './entities/market.entity';
 import { MarketService } from './services/market.service';
 import { GeoIpService } from './services/geo-ip.service';
@@ -17,6 +25,10 @@ import { MarketShopResolver } from './resolvers/market-shop.resolver';
 import { MarketAdminResolver } from './resolvers/market-admin.resolver';
 import { MultiMarketPluginOptions } from './types/market.types';
 import { MarketEvent } from './events/market.event';
+
+interface StorefrontRevalidationJobData {
+    marketCode: string;
+}
 
 @VendurePlugin({
     compatibility: '^3.0.0',
@@ -38,14 +50,33 @@ import { MarketEvent } from './events/market.event';
         schema: marketAdminApiSchema,
         resolvers: [MarketAdminResolver],
     },
+    configuration: config => {
+        config.settingsStoreFields = {
+            ...config.settingsStoreFields,
+            [MULTI_MARKET_SETTINGS_NAMESPACE]: [
+                {
+                    name: MULTI_MARKET_ROUTING_FIELD,
+                    scope: SettingsStoreScopes.global,
+                    requiresPermission: Permission.SuperAdmin,
+                },
+            ],
+        };
+        return config;
+    },
     dashboard: './dashboard/index.tsx',
 })
-export class MultiMarketPlugin implements OnApplicationBootstrap {
+export class MultiMarketPlugin implements OnModuleInit, OnApplicationBootstrap {
     static options: MultiMarketPluginOptions = {};
+    private revalidationQueue?: JobQueue<StorefrontRevalidationJobData>;
 
     constructor(
         private eventBus: EventBus,
-        private marketService: MarketService
+        private marketService: MarketService,
+        @Optional()
+        @Inject(MULTI_MARKET_OPTIONS)
+        private pluginOptions?: MultiMarketPluginOptions,
+        @Optional()
+        private jobQueueService?: JobQueueService
     ) {}
 
     static init(options: MultiMarketPluginOptions = {}): Type<MultiMarketPlugin> {
@@ -53,43 +84,37 @@ export class MultiMarketPlugin implements OnApplicationBootstrap {
         return MultiMarketPlugin;
     }
 
+    async onModuleInit() {
+        if (this.jobQueueService) {
+            this.revalidationQueue = await this.jobQueueService.createQueue({
+                name: 'market-storefront-revalidation',
+                process: async job => this.revalidateStorefront(job.data.marketCode),
+            });
+        }
+    }
+
     async onApplicationBootstrap() {
         // 1. Subscribe to MarketEvent for automated storefront cache invalidation
         this.eventBus.ofType(MarketEvent).subscribe(async event => {
-            const rawUrl =
-                MultiMarketPlugin.options.storefrontRevalidateUrl ||
-                process.env.STOREFRONT_URL ||
-                'http://localhost:3001';
-            const revalidateUrl = rawUrl.endsWith('/api/revalidate')
-                ? rawUrl
-                : `${rawUrl.replace(/\/+$/, '')}/api/revalidate`;
-            const secret =
-                MultiMarketPlugin.options.revalidateSecret ||
-                process.env.REVALIDATION_SECRET;
+            const opts = this.pluginOptions || MultiMarketPlugin.options;
+            if (!opts.storefrontRevalidateUrl || !opts.revalidateSecret) {
+                return;
+            }
 
-            if (revalidateUrl && secret) {
+            if (this.revalidationQueue) {
                 try {
-                    const response = await fetch(revalidateUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            Authorization: `Bearer ${secret}`,
-                        },
-                        body: JSON.stringify({ tags: ['markets', `market-${event.market.code}`] }),
-                        signal: AbortSignal.timeout(5000),
-                    });
-                    if (!response.ok) {
-                        Logger.warn(
-                            `Storefront revalidation returned HTTP ${response.status} for market '${event.market.code}'`,
-                            'MultiMarketPlugin'
-                        );
-                    }
+                    await this.revalidationQueue.add(
+                        { marketCode: event.market.code },
+                        { retries: 2, ctx: event.ctx }
+                    );
                 } catch (err: any) {
                     Logger.warn(
-                        `Storefront cache revalidation failed for market '${event.market.code}': ${err?.message || err}`,
+                        `Failed to enqueue storefront revalidation for market '${event.market.code}': ${err?.message || err}`,
                         'MultiMarketPlugin'
                     );
                 }
+            } else {
+                await this.revalidateStorefront(event.market.code);
             }
         });
 
@@ -101,5 +126,42 @@ export class MultiMarketPlugin implements OnApplicationBootstrap {
             );
             this.marketService.clearCache();
         });
+    }
+
+    private async revalidateStorefront(marketCode: string): Promise<void> {
+        const opts = this.pluginOptions || MultiMarketPlugin.options;
+        const rawUrl = opts.storefrontRevalidateUrl;
+        const secret = opts.revalidateSecret;
+
+        if (!rawUrl || !secret) {
+            return;
+        }
+
+        const revalidateUrl = rawUrl.endsWith('/api/revalidate')
+            ? rawUrl
+            : `${rawUrl.replace(/\/+$/, '')}/api/revalidate`;
+
+        try {
+            const response = await fetch(revalidateUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${secret}`,
+                },
+                body: JSON.stringify({ tags: ['markets', `market-${marketCode}`] }),
+                signal: AbortSignal.timeout(5000),
+            });
+            if (!response.ok) {
+                Logger.warn(
+                    `Storefront revalidation returned HTTP ${response.status} for market '${marketCode}'`,
+                    'MultiMarketPlugin'
+                );
+            }
+        } catch (err: any) {
+            Logger.warn(
+                `Storefront cache revalidation failed for market '${marketCode}': ${err?.message || err}`,
+                'MultiMarketPlugin'
+            );
+        }
     }
 }

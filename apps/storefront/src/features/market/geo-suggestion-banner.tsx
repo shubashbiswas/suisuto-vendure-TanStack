@@ -47,7 +47,15 @@ export function GeoSuggestionBanner({
 
         detectMarket()
             .then((result) => {
-                if (result?.suggestedMarket && result.suggestedMarket !== activeRegion) {
+                // Respect explicit saved preference (e.g. 'global' stays on '/') and skip banner in immediate mode unless on prompt mode
+                if (result?.savedPreference) {
+                    return;
+                }
+                if (
+                    result?.routingMode === "prompt" &&
+                    result?.suggestedMarket &&
+                    result.suggestedMarket !== activeRegion
+                ) {
                     const match = availableRegions.find(
                         (r) => r.code.toLowerCase() === result.suggestedMarket?.toLowerCase()
                     );

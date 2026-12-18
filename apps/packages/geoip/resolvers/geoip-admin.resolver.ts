@@ -1,5 +1,5 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { Allow, Ctx, Permission, RequestContext } from '@vendure/core';
+import { Allow, Ctx, Permission, RequestContext, Transaction } from '@vendure/core';
 import {
     FlushGeoIpCacheResult,
     GeoIpHybridService,
@@ -63,12 +63,14 @@ export class GeoIpAdminResolver {
     @Mutation()
     @Allow(Permission.SuperAdmin)
     async updateMaxMindDatabase(
+        @Ctx() ctx: RequestContext,
         @Args('licenseKey', { nullable: true }) licenseKey?: string,
         @Args('customUrl', { nullable: true }) customUrl?: string
     ): Promise<UpdateMaxMindDatabaseResult> {
-        return this.downloaderService.downloadAndReload({ licenseKey, customUrl });
+        return this.downloaderService.queueDatabaseUpdate({ licenseKey, customUrl }, ctx);
     }
 
+    @Transaction()
     @Mutation()
     @Allow(Permission.SuperAdmin)
     async updateGeoIpServiceConfig(
@@ -78,6 +80,7 @@ export class GeoIpAdminResolver {
         return this.geoIpService.updateServiceConfig(input, ctx);
     }
 
+    @Transaction()
     @Mutation()
     @Allow(Permission.SuperAdmin)
     async resetGeoIpServiceConfig(

@@ -6,7 +6,9 @@ import {
     MarketConfigData,
     MarketRecommendation,
     MarketResolutionResult,
+    MarketRoutingSettings,
     MarketSwitchResult,
+    RootRoutingDecision,
 } from '../types/market.types';
 
 @Resolver()
@@ -43,6 +45,39 @@ export class MarketShopResolver {
         @Args('code') code: string
     ): Promise<MarketConfigData> {
         return this.marketService.getMarketConfig(ctx, code);
+    }
+
+    @Query()
+    async marketRoutingSettings(
+        @Ctx() ctx: RequestContext
+    ): Promise<Omit<MarketRoutingSettings, 'trustedProxyCidrs'>> {
+        const settings = await this.marketService.getRoutingSettings(ctx);
+        return {
+            enabled: settings.enabled,
+            routingMode: settings.routingMode,
+            redirectStatusCode: settings.redirectStatusCode,
+            preferenceCookieName: settings.preferenceCookieName,
+            preferenceCookieMaxAgeDays: settings.preferenceCookieMaxAgeDays,
+            skipCrawlers: settings.skipCrawlers,
+            bypassQueryParam: settings.bypassQueryParam,
+        };
+    }
+
+    @Query()
+    async evaluateRootRouting(
+        @Ctx() ctx: RequestContext,
+        @Args('urlPath', { nullable: true }) urlPath?: string,
+        @Args('preferenceCode', { nullable: true }) preferenceCode?: string,
+        @Args('userAgent', { nullable: true }) userAgent?: string,
+        @Args('skipRedirect', { nullable: true }) skipRedirect?: boolean
+    ): Promise<RootRoutingDecision> {
+        return this.marketService.evaluateRootRouting(ctx, {
+            urlPath,
+            preferenceCode,
+            userAgent,
+            skipRedirect,
+            req: (ctx as any).req,
+        });
     }
 
     @Query()

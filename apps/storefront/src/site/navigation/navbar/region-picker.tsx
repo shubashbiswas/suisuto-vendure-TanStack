@@ -11,7 +11,10 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { switchRegion } from "@/platform/region/switch-region.functions";
+import {
+	resetMarketPreference,
+	switchRegion,
+} from "@/platform/region/switch-region.functions";
 import {
 	createRegionConfig,
 	getCurrencySymbol,
@@ -41,6 +44,7 @@ export function RegionPicker({
 }: RegionPickerProps) {
 	const [isPending, startTransition] = useTransition();
 	const changeRegion = useServerFn(switchRegion);
+	const resetPreference = useServerFn(resetMarketPreference);
 	const rootData = rootRoute.useLoaderData();
 
 	const [activeCartCount, setActiveCartCount] = useState<number>(cartItemCount ?? 0);
@@ -145,6 +149,19 @@ export function RegionPicker({
 								</DropdownMenuItem>
 							);
 						})}
+						<DropdownMenuSeparator />
+						<DropdownMenuItem
+							onClick={() => {
+								startTransition(async () => {
+									await resetPreference();
+									window.location.href = "/";
+								});
+							}}
+							disabled={isPending}
+							className="p-2 rounded-none cursor-pointer text-[11px] text-muted-foreground hover:text-foreground"
+						>
+							Auto-detect region (reset saved choice)
+						</DropdownMenuItem>
 					</DropdownMenuGroup>
 				</DropdownMenuContent>
 			</DropdownMenu>

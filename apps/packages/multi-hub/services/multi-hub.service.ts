@@ -3,8 +3,6 @@ import {
     Channel,
     ChannelService,
     ConfigService,
-    CurrencyCode,
-    LanguageCode,
     Logger,
     Permission,
     RequestContextService,
@@ -61,66 +59,69 @@ export class MultiHubService implements OnApplicationBootstrap {
             apiType: 'admin',
             user: superAdminUser,
         });
-        const channels = await this.channelService.findAll(ctx);
 
-        // Ensure Stock Locations and Regional Agent Roles exist dynamically for all regional channels
-        const locations = await this.stockLocationService.findAll(ctx);
-        const locationNames = new Set(locations.items.map(l => l.name.toLowerCase()));
+        await this.connection.withTransaction(ctx, async txCtx => {
+            const channels = await this.channelService.findAll(txCtx);
 
-        const roles = await this.roleService.findAll(ctx);
-        const roleCodes = new Set(roles.items.map(r => r.code));
+            // Ensure Stock Locations and Regional Agent Roles exist dynamically for all regional channels
+            const locations = await this.stockLocationService.findAll(txCtx);
+            const locationNames = new Set(locations.items.map(l => l.name.toLowerCase()));
 
-        const agentPermissions = [
-            Permission.ReadCatalog,
-            Permission.UpdateCatalog,
-            Permission.ReadOrder,
-            Permission.CreateOrder,
-            Permission.UpdateOrder,
-            Permission.ReadCustomer,
-            Permission.ReadStockLocation,
-            Permission.UpdateStockLocation,
-        ];
+            const roles = await this.roleService.findAll(txCtx);
+            const roleCodes = new Set(roles.items.map(r => r.code));
 
-        for (const channel of channels.items) {
-            if (channel.code === '__default_channel__' || channel.code === 'global') {
-                continue;
+            const agentPermissions = [
+                Permission.ReadCatalog,
+                Permission.UpdateCatalog,
+                Permission.ReadOrder,
+                Permission.CreateOrder,
+                Permission.UpdateOrder,
+                Permission.ReadCustomer,
+                Permission.ReadStockLocation,
+                Permission.UpdateStockLocation,
+            ];
+
+            for (const channel of channels.items) {
+                if (channel.code === '__default_channel__' || channel.code === 'global') {
+                    continue;
+                }
+
+                const displayName = this.getChannelDisplayName(channel);
+                const hubName = `${displayName} Hub`;
+                const cleanCode = (channel.code || channel.token || '').trim().toUpperCase();
+                const countryCode = cleanCode.length === 2 ? cleanCode : cleanCode.slice(0, 2) || 'GLOBAL';
+                const hubCode = `${countryCode}_HUB`;
+                const domesticCarrier = 'Standard Domestic Courier';
+                const crossBorderCarrier = 'DHL Express';
+                const standardTransitDays = 3;
+
+                if (!locationNames.has(hubName.toLowerCase())) {
+                    Logger.info(`Creating StockLocation dynamically: ${hubName} (${hubCode})`, LOGGER_CTX_MULTI_HUB);
+                    await this.stockLocationService.create(txCtx, {
+                        name: hubName,
+                        description: `Primary dispatch & fulfilment center for ${displayName} Region`,
+                        customFields: {
+                            hubCode,
+                            countryCode,
+                            domesticCarrier,
+                            crossBorderCarrier,
+                            standardTransitDays,
+                        },
+                    });
+                }
+
+                // Dynamically ensure role exists for each regional channel
+                const roleCode = `${countryCode.toLowerCase()}-hub-agent`;
+                if (!roleCodes.has(roleCode)) {
+                    Logger.info(`Creating Regional Agent Role dynamically: ${roleCode}`, LOGGER_CTX_MULTI_HUB);
+                    await this.roleService.create(txCtx, {
+                        code: roleCode,
+                        description: `Fulfillment and dispatch operator for ${displayName} Hub`,
+                        permissions: agentPermissions,
+                        channelIds: [channel.id],
+                    });
+                }
             }
-
-            const displayName = this.getChannelDisplayName(channel);
-            const hubName = `${displayName} Hub`;
-            const cleanCode = (channel.code || channel.token || '').trim().toUpperCase();
-            const countryCode = cleanCode.length === 2 ? cleanCode : cleanCode.slice(0, 2) || 'GLOBAL';
-            const hubCode = `${countryCode}_HUB`;
-            const domesticCarrier = 'Standard Domestic Courier';
-            const crossBorderCarrier = 'DHL Express';
-            const standardTransitDays = 3;
-
-            if (!locationNames.has(hubName.toLowerCase())) {
-                Logger.info(`Creating StockLocation dynamically: ${hubName} (${hubCode})`, LOGGER_CTX_MULTI_HUB);
-                await this.stockLocationService.create(ctx, {
-                    name: hubName,
-                    description: `Primary dispatch & fulfilment center for ${displayName} Region`,
-                    customFields: {
-                        hubCode,
-                        countryCode,
-                        domesticCarrier,
-                        crossBorderCarrier,
-                        standardTransitDays,
-                    },
-                });
-            }
-
-            // Dynamically ensure role exists for each regional channel
-            const roleCode = `${countryCode.toLowerCase()}-hub-agent`;
-            if (!roleCodes.has(roleCode)) {
-                Logger.info(`Creating Regional Agent Role dynamically: ${roleCode}`, LOGGER_CTX_MULTI_HUB);
-                await this.roleService.create(ctx, {
-                    code: roleCode,
-                    description: `Fulfillment and dispatch operator for ${displayName} Hub`,
-                    permissions: agentPermissions,
-                    channelIds: [channel.id],
-                });
-            }
-        }
+        });
     }
 }

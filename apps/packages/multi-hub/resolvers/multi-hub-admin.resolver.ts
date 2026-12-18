@@ -4,30 +4,21 @@ import {
     Ctx,
     Fulfillment,
     ID,
-    Order,
     OrderService,
     Permission,
     Product,
     ProductService,
     RequestContext,
-    StockLocation,
     StockLocationService,
-    TransactionalConnection,
+    Transaction,
 } from '@vendure/core';
 import { MultiHubFulfillmentService } from '../services/multi-hub-fulfillment.service';
 import { FulfillmentHubDto } from '../types/multi-hub.types';
-import {
-    CARRIER_DELHIVERY,
-    CARRIER_DHL_EXPRESS,
-    CARRIER_PATHAO,
-    HUB_CODE_BD,
-    HUB_CODE_IN,
-} from '../constants/multi-hub.constants';
+import { CARRIER_DHL_EXPRESS } from '../constants/multi-hub.constants';
 
 @Resolver()
 export class MultiHubAdminResolver {
     constructor(
-        private connection: TransactionalConnection,
         private stockLocationService: StockLocationService,
         private productService: ProductService,
         private orderService: OrderService,
@@ -40,7 +31,6 @@ export class MultiHubAdminResolver {
         const locations = await this.stockLocationService.findAll(ctx);
         return locations.items.map(loc => {
             const cf = (loc.customFields as any) || {};
-            const upperName = (loc.name || '').toUpperCase();
 
             const inferredHub = cf.hubCode || (loc.name ? loc.name.toUpperCase().replace(/[^A-Z0-9]/g, '_') : 'HUB');
             const inferredCountry = cf.countryCode || (inferredHub.split('_')[0]?.length === 2 ? inferredHub.split('_')[0] : '');
@@ -83,6 +73,7 @@ export class MultiHubAdminResolver {
         };
     }
 
+    @Transaction()
     @Mutation()
     @Allow(Permission.UpdateCatalog)
     async updateProductOriginHub(
@@ -96,6 +87,7 @@ export class MultiHubAdminResolver {
         });
     }
 
+    @Transaction()
     @Mutation()
     @Allow(Permission.UpdateOrder)
     async splitFulfillOrder(

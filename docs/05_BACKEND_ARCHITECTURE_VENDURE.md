@@ -225,10 +225,7 @@ Production images are built automatically by GitHub Actions on version tags (`v*
 # Copy and configure environment
 cp .env.production.example .env.production
 
-# Run with Docker Compose
+# Run with Docker Compose (attaches to external gateway_net Traefik proxy)
 docker compose --env-file .env.production -f docker-compose.prod.yml up -d
-
-# Or with Traefik (Automated SSL & Hybrid GeoIP)
-docker compose --env-file .env.production -f docker-compose.prod.yml -f traefik/docker-compose.traefik.yml up -d
 ```
 

@@ -20,7 +20,7 @@ export const multiHubShippingEligibilityChecker = new ShippingEligibilityChecker
             description: [{ languageCode: LanguageCode.en, value: 'Allowed country code (e.g. BD, IN) or ALL' }],
         },
     },
-    check: (ctx, order, args) => {
+    check: (_ctx, order, args) => {
         if (!order.shippingAddress?.countryCode) {
             return true;
         }
@@ -48,7 +48,7 @@ export const multiHubShippingCalculator = new ShippingCalculator({
             description: [{ languageCode: LanguageCode.en, value: 'International shipping rate per originating supply hub' }],
         },
     },
-    calculate: (ctx, order, args) => {
+    calculate: (_ctx, order, args) => {
         const destCountry = order.shippingAddress?.countryCode?.toUpperCase();
         const hubsInOrder = new Set<string>();
 

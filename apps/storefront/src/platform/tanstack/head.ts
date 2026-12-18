@@ -8,8 +8,66 @@ interface StorefrontHeadOptions {
     path?: string;
     image?: string | null;
     noIndex?: boolean;
+    availableRegions?: Array<{ code: string; defaultLanguageCode?: string }>;
+    hreflangMapping?: Record<string, string>;
 }
-export function storefrontHead({title, description, path = '/', image, noIndex}: StorefrontHeadOptions) {
+
+function buildMarketHreflangLinks(
+    path: string,
+    availableRegions?: Array<{ code: string; defaultLanguageCode?: string }>,
+    hreflangMapping?: Record<string, string>,
+) {
+    const cleanPath = path === '/' ? '' : `/${path.replace(/^\/+|\/+$/g, '')}`;
+    const seen = new Set<string>();
+    const links: Array<{ rel: 'alternate'; hrefLang: string; href: string }> = [];
+
+    const pushLink = (lang: string, targetPath: string) => {
+        const key = lang.trim().toLowerCase();
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        links.push({
+            rel: 'alternate',
+            hrefLang: lang,
+            href: new URL(targetPath || '/', SITE_URL).href,
+        });
+    };
+
+    if (hreflangMapping && Object.keys(hreflangMapping).length > 0) {
+        for (const [hrefLang, urlOrPath] of Object.entries(hreflangMapping)) {
+            if (urlOrPath) pushLink(hrefLang, urlOrPath);
+        }
+    }
+
+    if (availableRegions && availableRegions.length > 0) {
+        for (const reg of availableRegions) {
+            const code = reg.code.toLowerCase();
+            if (code === 'global') {
+                pushLink('x-default', cleanPath || '/');
+                continue;
+            }
+            const lang = (reg.defaultLanguageCode || 'en').toLowerCase();
+            const hrefLang = /^[a-z]{2}$/.test(code) ? `${lang}-${code.toUpperCase()}` : lang;
+            pushLink(hrefLang, `/${code}${cleanPath}`);
+        }
+        pushLink('x-default', cleanPath || '/');
+        return links;
+    }
+
+    pushLink('en', `/en${cleanPath}`);
+    pushLink('de', `/de${cleanPath}`);
+    pushLink('x-default', `/en${cleanPath}`);
+    return links;
+}
+
+export function storefrontHead({
+    title,
+    description,
+    path = '/',
+    image,
+    noIndex,
+    availableRegions,
+    hreflangMapping,
+}: StorefrontHeadOptions) {
     const locale = getLocale();
     const localizedPath = `/${locale}${path === '/' ? '' : path}`;
     const canonical = new URL(localizedPath, SITE_URL).href;
@@ -30,9 +88,7 @@ export function storefrontHead({title, description, path = '/', image, noIndex}:
         ],
         links: [
             {rel: 'canonical', href: canonical},
-            {rel: 'alternate', hrefLang: 'en', href: new URL(`/en${path === '/' ? '' : path}`, SITE_URL).href},
-            {rel: 'alternate', hrefLang: 'de', href: new URL(`/de${path === '/' ? '' : path}`, SITE_URL).href},
-            {rel: 'alternate', hrefLang: 'x-default', href: new URL(`/en${path === '/' ? '' : path}`, SITE_URL).href},
+            ...buildMarketHreflangLinks(path, availableRegions, hreflangMapping),
         ],
     };
 }

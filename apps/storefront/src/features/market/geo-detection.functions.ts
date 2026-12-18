@@ -1,74 +1,123 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
+import { env } from "@/platform/env.server";
+import { getPreferredMarketCookie } from "@/platform/region/region.server";
+import {
+	evaluateRootRoutingFromVendure,
+	getPublicRoutingSettings,
+} from "./root-router.server";
 
 export interface GeoDetectionResult {
-    countryCode: string | null;
-    suggestedMarket: string | null;
+	countryCode: string | null;
+	suggestedMarket: string | null;
+	routingMode: "immediate" | "prompt";
+	savedPreference: string | null;
 }
 
-export const detectVisitorMarket = createServerFn({ method: "GET" })
-    .handler(async (): Promise<GeoDetectionResult> => {
-        try {
-            const req = getRequest();
-            const headers = req?.headers;
-            if (!headers) {
-                return { countryCode: null, suggestedMarket: null };
-            }
+export const detectVisitorMarket = createServerFn({ method: "GET" }).handler(
+	async (): Promise<GeoDetectionResult> => {
+		try {
+			const req = getRequest();
+			const settings = await getPublicRoutingSettings();
+			const savedPreference =
+				getPreferredMarketCookie(settings.preferenceCookieName) || null;
 
-            const isDev = process.env.NODE_ENV !== "production";
-            let mockCountry: string | null = null;
-            if (isDev) {
-                mockCountry =
-                    headers.get("x-mock-country") ||
-                    headers.get("x-suisuto-mock-country") ||
-                    process.env.DEV_MOCK_COUNTRY ||
-                    null;
+			if (!req) {
+				return {
+					countryCode: null,
+					suggestedMarket: null,
+					routingMode: settings.routingMode,
+					savedPreference,
+				};
+			}
 
-                if (!mockCountry && req?.url) {
-                    try {
-                        const parsedUrl = new URL(req.url, "http://localhost");
-                        mockCountry = parsedUrl.searchParams.get("mockCountry");
-                    } catch {}
-                }
-            }
+			// In 'prompt' mode (or when evaluating recommendation), query MultiMarketPlugin dynamically
+			if (settings.routingMode === "prompt") {
+				const decision = await evaluateRootRoutingFromVendure(req, {
+					urlPath: "/",
+					preferenceCode: savedPreference || undefined,
+					skipRedirect: false,
+				});
+				if (decision) {
+					return {
+						countryCode: decision.detectedCountry || null,
+						suggestedMarket:
+							decision.action === "PROMPT" && decision.targetMarketCode
+								? decision.targetMarketCode
+								: null,
+						routingMode: settings.routingMode,
+						savedPreference,
+					};
+				}
+			}
 
-            const rawCountry =
-                mockCountry ||
-                headers.get("cf-ipcountry") ||
-                headers.get("x-vercel-ip-country") ||
-                headers.get("cloudfront-viewer-country") ||
-                headers.get("x-country-code") ||
-                null;
+			// Fallback / regional page recommendation via Vendure MultiMarketPlugin (zero hardcoding)
+			const forwardHeaders: Record<string, string> = {
+				"Content-Type": "application/json",
+			};
+			for (const key of [
+				"cf-ipcountry",
+				"x-country-code",
+				"x-vercel-ip-country",
+				"cloudfront-viewer-country",
+				"x-geo-country",
+				"x-mock-country",
+				"x-suisuto-mock-country",
+				"x-forwarded-for",
+				"x-real-ip",
+				"cf-connecting-ip",
+			]) {
+				const v = req.headers.get(key);
+				if (v) forwardHeaders[key] = v;
+			}
 
-            if (!rawCountry || rawCountry === "XX" || rawCountry === "T1") {
-                return { countryCode: null, suggestedMarket: null };
-            }
+			const res = await fetch(env.VENDURE_SHOP_API_URL, {
+				method: "POST",
+				headers: forwardHeaders,
+				body: JSON.stringify({
+					query: `
+						query MarketRecommendation($currentMarketCode: String) {
+							marketRecommendation(currentMarketCode: $currentMarketCode) {
+								recommendedMarketCode
+								countryCode
+								isRecommendedDifferentFromCurrent
+							}
+						}
+					`,
+					variables: { currentMarketCode: savedPreference || null },
+				}),
+				signal: AbortSignal.timeout(2500),
+			});
 
-            const iso = rawCountry.trim().toUpperCase();
-            let suggestedMarket: string | null = null;
+			if (res.ok) {
+				const json = await res.json();
+				const rec = json?.data?.marketRecommendation;
+				if (rec) {
+					return {
+						countryCode: rec.countryCode || null,
+						suggestedMarket:
+							savedPreference === "global"
+								? null
+								: rec.recommendedMarketCode || null,
+						routingMode: settings.routingMode,
+						savedPreference,
+					};
+				}
+			}
 
-            switch (iso) {
-                case "IN":
-                    suggestedMarket = "in";
-                    break;
-                case "BD":
-                    suggestedMarket = "bd";
-                    break;
-                case "AE":
-                    suggestedMarket = "ae";
-                    break;
-                case "US":
-                    suggestedMarket = "us";
-                    break;
-                default:
-                    suggestedMarket = null;
-            }
-
-            return {
-                countryCode: iso,
-                suggestedMarket,
-            };
-        } catch {
-            return { countryCode: null, suggestedMarket: null };
-        }
-    });
+			return {
+				countryCode: null,
+				suggestedMarket: null,
+				routingMode: settings.routingMode,
+				savedPreference,
+			};
+		} catch {
+			return {
+				countryCode: null,
+				suggestedMarket: null,
+				routingMode: "immediate",
+				savedPreference: null,
+			};
+		}
+	},
+);

@@ -39,28 +39,27 @@ This plugin adheres to the golden rule:
 Add the plugin to your Vendure server:
 
 ```bash
-# If installed from npm in the future:
 pnpm add @suisuto/vendure-multi-market-plugin
 ```
 
-Or reference it directly from your plugins directory:
+Register it in `vendure-config.ts`:
 
 ```ts
 // vendure-config.ts
-import { MultiMarketPlugin } from "./plugins/multi-market/multi-market.plugin";
+import { MultiMarketPlugin } from '@suisuto/vendure-multi-market-plugin';
 
 export const config: VendureConfig = {
   // ...
   plugins: [
     // ...
     MultiMarketPlugin.init({
-      defaultMarketCode: "global",
+      defaultMarketCode: 'global',
       cacheTtlMs: 60_000, // 1 minute in-memory cache
+      allowMockHeaders: process.env.APP_ENV === 'dev',
       storefrontRevalidateUrl: process.env.STOREFRONT_URL
         ? `${process.env.STOREFRONT_URL}/api/revalidate`
-        : "http://localhost:3001/api/revalidate",
-      revalidateSecret:
-        process.env.REVALIDATION_SECRET || "dev-revalidate-secret",
+        : 'http://localhost:3001/api/revalidate',
+      revalidateSecret: process.env.REVALIDATION_SECRET,
     }),
   ],
 };
@@ -82,6 +81,7 @@ npx vendure migrate -r
 | ------------------------- | ------------- | ----------------------------------------- | ------------------------------------------------- |
 | `defaultMarketCode`       | `string`      | `'global'`                                | Code of the fallback market when no rule matches  |
 | `cacheTtlMs`              | `number`      | `60000`                                   | In-memory market configuration cache TTL (ms)     |
+| `allowMockHeaders`        | `boolean`     | `false`                                   | Allow `x-mock-country` / `x-suisuto-mock-country` |
 | `geoHeaderKeys`           | `string[]`    | `['cf-ipcountry', 'x-mock-country', ...]` | Request headers checked for Geo-IP                |
 | `geoProvider`             | `GeoProvider` | `HeaderGeoProvider`                       | Custom geolocation provider implementation        |
 | `storefrontRevalidateUrl` | `string`      | optional                                  | Storefront webhook URL to purge cache on changes  |

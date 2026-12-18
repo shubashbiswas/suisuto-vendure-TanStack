@@ -6,12 +6,13 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/suisuto/vendure-multi-hub-plugin.git"
+    "url": "git+https://github.com/shubashbiswas/suisuto-vendure-TanStack.git",
+    "directory": "apps/packages/multi-hub"
   },
   "bugs": {
-    "url": "https://github.com/suisuto/vendure-multi-hub-plugin/issues"
+    "url": "https://github.com/shubashbiswas/suisuto-vendure-TanStack/issues"
   },
-  "homepage": "https://github.com/suisuto/vendure-multi-hub-plugin#readme",
+  "homepage": "https://github.com/shubashbiswas/suisuto-vendure-TanStack/tree/main/apps/packages/multi-hub#readme",
   "keywords": [
     "vendure",
     "vendure-plugin",
@@ -31,10 +32,13 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE",
+    "dashboard"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node -e \"require('fs').cpSync('dashboard','dist/dashboard',{recursive:true})\"",
     "test": "ts-node -T tests/multi-hub.spec.ts"
   },
   "peerDependencies": {

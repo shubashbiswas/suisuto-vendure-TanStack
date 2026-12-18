@@ -30,10 +30,13 @@ export const config: VendureConfig = {
     // ...
     plugins: [
         GeoIpPlugin.init({
-            // Path to local MaxMind database (optional)
-            dbPath: process.env.MAXMIND_DB_PATH || '/data/GeoLite2-Country.mmdb',
+            dbPath: process.env.MAXMIND_DB_PATH,
+            licenseKey: process.env.MAXMIND_LICENSE_KEY,
+            downloadUrl: process.env.MAXMIND_DOWNLOAD_URL,
             fallbackApiEnabled: true, // Enable public IP-API fallback
             cacheTtlMs: 24 * 60 * 60 * 1000, // 24 hours
+            allowMockHeaders: process.env.APP_ENV === 'dev',
+            mockCountry: process.env.DEV_MOCK_COUNTRY,
         }),
         MultiMarketPlugin.init({
             defaultMarketCode: 'global',

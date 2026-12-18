@@ -13,6 +13,7 @@ import { cachedPublicData } from "@/platform/cache/public-cache";
 import {
 	getActiveRegionOnServer,
 	getChannelTokenForRegion,
+	getDynamicRegions,
 	getRegionConfig,
 } from "@/platform/region/region.server";
 import { queryOnServer } from "@/platform/vendure/api.server";
@@ -21,6 +22,7 @@ export const getHomeData = createServerFn({ method: "GET" })
 	.validator((data?: { region?: string }) => data)
 	.handler(async ({ data }) => {
 		const regionCode = data?.region || getActiveRegionOnServer();
+		const availableRegions = await getDynamicRegions().catch(() => []);
 		const regionConfig = getRegionConfig(regionCode);
 		const currency = regionConfig.currencyCode;
 
@@ -124,6 +126,7 @@ export const getHomeData = createServerFn({ method: "GET" })
 				currencyCode: currency,
 				activeRegion: regionConfig.code,
 				regionConfig,
+				availableRegions,
 			};
 		} catch (error) {
 			console.error("[getHomeData] Unexpected error resolving home data:", error);
@@ -136,6 +139,7 @@ export const getHomeData = createServerFn({ method: "GET" })
 				currencyCode: currency,
 				activeRegion: regionConfig.code,
 				regionConfig,
+				availableRegions: [],
 			};
 		}
 	});

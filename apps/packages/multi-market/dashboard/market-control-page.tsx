@@ -16,7 +16,32 @@ import {
     Search,
     Filter,
     RefreshCw,
+    Play,
+    ShieldCheck,
 } from 'lucide-react';
+
+interface RoutingSettings {
+    enabled: boolean;
+    routingMode: 'immediate' | 'prompt';
+    redirectStatusCode: number;
+    preferenceCookieName: string;
+    preferenceCookieMaxAgeDays: number;
+    skipCrawlers: boolean;
+    trustedProxyCidrs: string[];
+    bypassQueryParam: string;
+}
+
+interface RoutingSimulationResult {
+    action: string;
+    reason: string;
+    statusCode?: number;
+    targetMarketCode?: string;
+    targetUrl?: string;
+    detectedCountry?: string;
+    matchedStrategy?: string;
+    isCrawler: boolean;
+    cacheControl: string;
+}
 
 interface MarketItem {
     id: string;
@@ -123,6 +148,64 @@ const DELETE_MARKET_MUTATION = `
     }
 `;
 
+const GET_ROUTING_SETTINGS_QUERY = `
+    query GetAdminMarketRoutingSettings {
+        adminMarketRoutingSettings {
+            enabled
+            routingMode
+            redirectStatusCode
+            preferenceCookieName
+            preferenceCookieMaxAgeDays
+            skipCrawlers
+            trustedProxyCidrs
+            bypassQueryParam
+        }
+    }
+`;
+
+const UPDATE_ROUTING_SETTINGS_MUTATION = `
+    mutation UpdateMarketRoutingSettings($input: UpdateMarketRoutingSettingsInput!) {
+        updateMarketRoutingSettings(input: $input) {
+            enabled
+            routingMode
+            redirectStatusCode
+            preferenceCookieName
+            preferenceCookieMaxAgeDays
+            skipCrawlers
+            trustedProxyCidrs
+            bypassQueryParam
+        }
+    }
+`;
+
+const SIMULATE_ROUTING_QUERY = `
+    query SimulateRootRouting(
+        $urlPath: String
+        $preferenceCode: String
+        $countryCode: String
+        $userAgent: String
+        $skipRedirect: Boolean
+    ) {
+        simulateRootRouting(
+            urlPath: $urlPath
+            preferenceCode: $preferenceCode
+            countryCode: $countryCode
+            userAgent: $userAgent
+            skipRedirect: $skipRedirect
+        ) {
+            action
+            reason
+            statusCode
+            targetMarketCode
+            targetUrl
+            detectedCountry
+            matchedStrategy
+            isCrawler
+            cacheControl
+        }
+    }
+`;
+
 
 export function MarketControlPage() {
     const [markets, setMarkets] = useState<MarketItem[]>([]);
@@ -159,6 +242,28 @@ export function MarketControlPage() {
     const [formMerchandisingJson, setFormMerchandisingJson] = useState('{}');
     const [formSeoJson, setFormSeoJson] = useState('{}');
 
+    // Geo Regional Router settings & simulator state
+    const [routingSettings, setRoutingSettings] = useState<RoutingSettings>({
+        enabled: true,
+        routingMode: 'immediate',
+        redirectStatusCode: 302,
+        preferenceCookieName: 'preferred_market',
+        preferenceCookieMaxAgeDays: 365,
+        skipCrawlers: true,
+        trustedProxyCidrs: [],
+        bypassQueryParam: 'skipredirect',
+    });
+    const [trustedCidrsInput, setTrustedCidrsInput] = useState('');
+    const [savingRouting, setSavingRouting] = useState(false);
+
+    const [simPath, setSimPath] = useState('/');
+    const [simCountry, setSimCountry] = useState('BD');
+    const [simPreference, setSimPreference] = useState('');
+    const [simUserAgent, setSimUserAgent] = useState('Mozilla/5.0');
+    const [simSkipRedirect, setSimSkipRedirect] = useState(false);
+    const [simResult, setSimResult] = useState<RoutingSimulationResult | null>(null);
+    const [simulating, setSimulating] = useState(false);
+
     const executeGql = async (query: string, variables?: any) => {
         if (api && typeof (api as any).query === 'function' && !query.trim().startsWith('mutation')) {
             return (api as any).query(query, variables);
@@ -183,15 +288,21 @@ export function MarketControlPage() {
         setLoading(true);
         setError(null);
         try {
-            const [marketData, channelData] = await Promise.all([
+            const [marketData, channelData, routingData] = await Promise.all([
                 executeGql(GET_ADMIN_MARKETS_QUERY, { enabledOnly: false }),
                 executeGql(GET_CHANNELS_QUERY).catch(() => null),
+                executeGql(GET_ROUTING_SETTINGS_QUERY).catch(() => null),
             ]);
             if (marketData?.adminMarkets) {
                 setMarkets(marketData.adminMarkets);
             }
             if (channelData?.channels?.items) {
                 setChannels(channelData.channels.items);
+            }
+            if (routingData?.adminMarketRoutingSettings) {
+                const rs = routingData.adminMarketRoutingSettings as RoutingSettings;
+                setRoutingSettings(rs);
+                setTrustedCidrsInput((rs.trustedProxyCidrs || []).join(', '));
             }
         } catch (err: any) {
             setError(err.message || 'Failed to load markets');
@@ -364,6 +475,62 @@ export function MarketControlPage() {
             loadMarkets();
         } catch (err: any) {
             setError(err.message || 'Failed to toggle status');
+        }
+    };
+
+    const handleSaveRoutingSettings = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setSavingRouting(true);
+        setError(null);
+        try {
+            const cidrs = trustedCidrsInput
+                .split(',')
+                .map(s => s.trim())
+                .filter(Boolean);
+            const data = await executeGql(UPDATE_ROUTING_SETTINGS_MUTATION, {
+                input: {
+                    enabled: routingSettings.enabled,
+                    routingMode: routingSettings.routingMode,
+                    redirectStatusCode: Number(routingSettings.redirectStatusCode),
+                    preferenceCookieName: routingSettings.preferenceCookieName,
+                    preferenceCookieMaxAgeDays: Number(routingSettings.preferenceCookieMaxAgeDays),
+                    skipCrawlers: routingSettings.skipCrawlers,
+                    trustedProxyCidrs: cidrs,
+                    bypassQueryParam: routingSettings.bypassQueryParam,
+                },
+            });
+            if (data?.updateMarketRoutingSettings) {
+                setRoutingSettings(data.updateMarketRoutingSettings);
+                setTrustedCidrsInput((data.updateMarketRoutingSettings.trustedProxyCidrs || []).join(', '));
+                setSuccessMessage('Geo Regional Router settings saved.');
+                setTimeout(() => setSuccessMessage(null), 4000);
+            }
+        } catch (err: any) {
+            setError(err.message || 'Failed to save routing settings');
+        } finally {
+            setSavingRouting(false);
+        }
+    };
+
+    const handleRunSimulation = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setSimulating(true);
+        setError(null);
+        try {
+            const data = await executeGql(SIMULATE_ROUTING_QUERY, {
+                urlPath: simPath.trim() || '/',
+                preferenceCode: simPreference.trim() || null,
+                countryCode: simCountry.trim().toUpperCase() || null,
+                userAgent: simUserAgent.trim() || null,
+                skipRedirect: simSkipRedirect,
+            });
+            if (data?.simulateRootRouting) {
+                setSimResult(data.simulateRootRouting);
+            }
+        } catch (err: any) {
+            setError(err.message || 'Simulation failed');
+        } finally {
+            setSimulating(false);
         }
     };
 
@@ -621,6 +788,273 @@ export function MarketControlPage() {
                         </tbody>
                     </table>
                 </div>
+            </div>
+
+            {/* Geo Regional Router Settings & Non-Destructive Simulator */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <form
+                    onSubmit={handleSaveRoutingSettings}
+                    className="p-5 bg-card border border-border rounded-lg shadow-xs space-y-4"
+                >
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+                                <ShieldCheck className="size-4 text-primary" /> Geo Regional Router (Root / Mode)
+                            </h2>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                                Control Immediate 302 redirects vs Geo-Prompt banner on the global root homepage (/).
+                            </p>
+                        </div>
+                        <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={routingSettings.enabled}
+                                onChange={e =>
+                                    setRoutingSettings(prev => ({ ...prev, enabled: e.target.checked }))
+                                }
+                                className="rounded border-border"
+                            />
+                            Enabled
+                        </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div>
+                            <label className="block font-medium text-muted-foreground mb-1">
+                                Routing Mode
+                            </label>
+                            <select
+                                value={routingSettings.routingMode}
+                                onChange={e =>
+                                    setRoutingSettings(prev => ({
+                                        ...prev,
+                                        routingMode: e.target.value as 'immediate' | 'prompt',
+                                    }))
+                                }
+                                className="w-full px-2.5 py-1.5 bg-background border border-border rounded-md text-foreground"
+                            >
+                                <option value="immediate">Immediate Redirect (302/307/303 on /)</option>
+                                <option value="prompt">Geo-Prompt Banner (No redirect)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block font-medium text-muted-foreground mb-1">
+                                Redirect Status Code
+                            </label>
+                            <select
+                                value={routingSettings.redirectStatusCode}
+                                onChange={e =>
+                                    setRoutingSettings(prev => ({
+                                        ...prev,
+                                        redirectStatusCode: Number(e.target.value),
+                                    }))
+                                }
+                                className="w-full px-2.5 py-1.5 bg-background border border-border rounded-md text-foreground"
+                            >
+                                <option value={302}>302 Found (Default)</option>
+                                <option value={307}>307 Temporary Redirect</option>
+                                <option value={303}>303 See Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block font-medium text-muted-foreground mb-1">
+                                Preference Cookie Name
+                            </label>
+                            <input
+                                type="text"
+                                value={routingSettings.preferenceCookieName}
+                                onChange={e =>
+                                    setRoutingSettings(prev => ({
+                                        ...prev,
+                                        preferenceCookieName: e.target.value,
+                                    }))
+                                }
+                                className="w-full px-2.5 py-1.5 bg-background border border-border rounded-md text-foreground font-mono"
+                            />
+                        </div>
+                        <div>
+                            <label className="block font-medium text-muted-foreground mb-1">
+                                Cookie Max Age (Days, 0 = session)
+                            </label>
+                            <input
+                                type="number"
+                                min={0}
+                                max={3650}
+                                value={routingSettings.preferenceCookieMaxAgeDays}
+                                onChange={e =>
+                                    setRoutingSettings(prev => ({
+                                        ...prev,
+                                        preferenceCookieMaxAgeDays: Number(e.target.value),
+                                    }))
+                                }
+                                className="w-full px-2.5 py-1.5 bg-background border border-border rounded-md text-foreground"
+                            />
+                        </div>
+                        <div>
+                            <label className="block font-medium text-muted-foreground mb-1">
+                                Bypass Query Param
+                            </label>
+                            <input
+                                type="text"
+                                value={routingSettings.bypassQueryParam}
+                                onChange={e =>
+                                    setRoutingSettings(prev => ({
+                                        ...prev,
+                                        bypassQueryParam: e.target.value,
+                                    }))
+                                }
+                                className="w-full px-2.5 py-1.5 bg-background border border-border rounded-md text-foreground font-mono"
+                            />
+                        </div>
+                        <div className="flex items-end pb-1">
+                            <label className="inline-flex items-center gap-2 font-medium text-foreground cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={routingSettings.skipCrawlers}
+                                    onChange={e =>
+                                        setRoutingSettings(prev => ({
+                                            ...prev,
+                                            skipCrawlers: e.target.checked,
+                                        }))
+                                    }
+                                    className="rounded border-border"
+                                />
+                                Skip search & social crawlers on /
+                            </label>
+                        </div>
+                    </div>
+
+                    <div className="text-xs">
+                        <label className="block font-medium text-muted-foreground mb-1">
+                            Trusted Proxy CIDRs (comma-separated, empty = allow all upstream headers)
+                        </label>
+                        <input
+                            type="text"
+                            placeholder="e.g. 127.0.0.1/32, 10.0.0.0/8, 173.245.48.0/20"
+                            value={trustedCidrsInput}
+                            onChange={e => setTrustedCidrsInput(e.target.value)}
+                            className="w-full px-2.5 py-1.5 bg-background border border-border rounded-md text-foreground font-mono"
+                        />
+                    </div>
+
+                    <div className="flex justify-end">
+                        <button
+                            type="submit"
+                            disabled={savingRouting}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+                        >
+                            {savingRouting ? 'Saving...' : 'Save Router Settings'}
+                        </button>
+                    </div>
+                </form>
+
+                <form
+                    onSubmit={handleRunSimulation}
+                    className="p-5 bg-card border border-border rounded-lg shadow-xs space-y-4"
+                >
+                    <div>
+                        <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+                            <Play className="size-4 text-primary" /> Diagnostics & Non-Destructive Simulator
+                        </h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                            Test routing decisions without modifying cookies or redirecting your session.
+                        </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div>
+                            <label className="block font-medium text-muted-foreground mb-1">
+                                Request Path
+                            </label>
+                            <input
+                                type="text"
+                                value={simPath}
+                                onChange={e => setSimPath(e.target.value)}
+                                className="w-full px-2.5 py-1.5 bg-background border border-border rounded-md text-foreground font-mono"
+                            />
+                        </div>
+                        <div>
+                            <label className="block font-medium text-muted-foreground mb-1">
+                                Simulated Country (ISO-2)
+                            </label>
+                            <input
+                                type="text"
+                                maxLength={2}
+                                value={simCountry}
+                                onChange={e => setSimCountry(e.target.value.toUpperCase())}
+                                className="w-full px-2.5 py-1.5 bg-background border border-border rounded-md text-foreground font-mono uppercase"
+                            />
+                        </div>
+                        <div>
+                            <label className="block font-medium text-muted-foreground mb-1">
+                                Saved Preference Cookie (`preferred_market`)
+                            </label>
+                            <input
+                                type="text"
+                                placeholder="e.g. global, bd, in (optional)"
+                                value={simPreference}
+                                onChange={e => setSimPreference(e.target.value)}
+                                className="w-full px-2.5 py-1.5 bg-background border border-border rounded-md text-foreground font-mono"
+                            />
+                        </div>
+                        <div>
+                            <label className="block font-medium text-muted-foreground mb-1">
+                                User-Agent
+                            </label>
+                            <input
+                                type="text"
+                                value={simUserAgent}
+                                onChange={e => setSimUserAgent(e.target.value)}
+                                className="w-full px-2.5 py-1.5 bg-background border border-border rounded-md text-foreground font-mono"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs">
+                        <label className="inline-flex items-center gap-2 font-medium text-foreground cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={simSkipRedirect}
+                                onChange={e => setSimSkipRedirect(e.target.checked)}
+                                className="rounded border-border"
+                            />
+                            Include `?{routingSettings.bypassQueryParam}` bypass
+                        </label>
+                        <button
+                            type="submit"
+                            disabled={simulating}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50 cursor-pointer"
+                        >
+                            <Play className="size-3.5" />
+                            {simulating ? 'Simulating...' : 'Simulate Routing'}
+                        </button>
+                    </div>
+
+                    {simResult && (
+                        <div className="p-3 rounded-md bg-muted/50 border border-border text-xs space-y-1 font-mono">
+                            <div>
+                                <span className="text-muted-foreground">Action:</span>{' '}
+                                <span className="font-semibold text-foreground">{simResult.action}</span>
+                                {simResult.statusCode ? ` (${simResult.statusCode})` : ''} — {simResult.reason}
+                            </div>
+                            {simResult.targetUrl && (
+                                <div>
+                                    <span className="text-muted-foreground">Target URL:</span> {simResult.targetUrl}{' '}
+                                    {simResult.targetMarketCode ? `(${simResult.targetMarketCode})` : ''}
+                                </div>
+                            )}
+                            <div>
+                                <span className="text-muted-foreground">Strategy:</span>{' '}
+                                {simResult.matchedStrategy || 'N/A'} | Crawler: {String(simResult.isCrawler)}
+                            </div>
+                            {simResult.cacheControl && (
+                                <div className="truncate">
+                                    <span className="text-muted-foreground">Cache-Control:</span> {simResult.cacheControl}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </form>
             </div>
 
             {/* Modal Dialog for Create/Edit */}

@@ -1,9 +1,17 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common';
+import { JobQueue, JobQueueService, Logger, RequestContext } from '@vendure/core';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
 import maxmind, { CountryResponse } from 'maxmind';
+import { GEOIP_OPTIONS, GeoIpPluginOptions } from '../types/geoip.types';
 import { GeoIpHybridService } from './geoip-hybrid.service';
+
+export interface MaxMindUpdateJobData {
+    licenseKey?: string;
+    customUrl?: string;
+    targetPath?: string;
+}
 
 export interface UpdateMaxMindDatabaseResult {
     success: boolean;
@@ -34,21 +42,60 @@ export function extractMmdbFromTar(tarBuffer: Buffer): Buffer | null {
     return null;
 }
 
-@Injectable()
-export class GeoIpDownloaderService {
-    private readonly logger = new Logger('GeoIpDownloaderService');
-    private isUpdating = false;
+const LOGGER_CTX = 'GeoIpDownloaderService';
 
-    constructor(private geoIpService: GeoIpHybridService) {}
+@Injectable()
+export class GeoIpDownloaderService implements OnModuleInit {
+    private isUpdating = false;
+    private updateQueue?: JobQueue<MaxMindUpdateJobData>;
+
+    constructor(
+        private geoIpService: GeoIpHybridService,
+        @Optional()
+        @Inject(GEOIP_OPTIONS)
+        private pluginOptions?: GeoIpPluginOptions,
+        @Optional()
+        private jobQueueService?: JobQueueService
+    ) {}
+
+    async onModuleInit(): Promise<void> {
+        if (this.jobQueueService) {
+            this.updateQueue = await this.jobQueueService.createQueue({
+                name: 'geoip-maxmind-update',
+                process: async job => this.downloadAndReload(job.data),
+            });
+        }
+    }
+
+    /**
+     * Enqueues a MaxMind database download/reload job on the Vendure worker queue
+     * when JobQueueService is available, falling back to direct execution in standalone tests.
+     */
+    async queueDatabaseUpdate(
+        options?: MaxMindUpdateJobData,
+        ctx?: RequestContext
+    ): Promise<UpdateMaxMindDatabaseResult> {
+        if (this.updateQueue) {
+            const job = await this.updateQueue.add(
+                {
+                    licenseKey: options?.licenseKey,
+                    customUrl: options?.customUrl,
+                    targetPath: options?.targetPath,
+                },
+                { retries: 1, ctx }
+            );
+            return {
+                success: true,
+                message: `MaxMind database update job queued (Job ID: ${job.id}).`,
+            };
+        }
+        return this.downloadAndReload(options);
+    }
 
     /**
      * Downloads and hot-reloads the MaxMind GeoLite2 Country database.
      */
-    async downloadAndReload(options?: {
-        licenseKey?: string;
-        customUrl?: string;
-        targetPath?: string;
-    }): Promise<UpdateMaxMindDatabaseResult> {
+    async downloadAndReload(options?: MaxMindUpdateJobData): Promise<UpdateMaxMindDatabaseResult> {
         if (this.isUpdating) {
             return {
                 success: false,
@@ -58,8 +105,8 @@ export class GeoIpDownloaderService {
 
         this.isUpdating = true;
         try {
-            const licenseKey = options?.licenseKey || process.env.MAXMIND_LICENSE_KEY;
-            let downloadUrl = options?.customUrl || process.env.MAXMIND_DOWNLOAD_URL;
+            const licenseKey = options?.licenseKey || this.pluginOptions?.licenseKey;
+            let downloadUrl = options?.customUrl || this.pluginOptions?.downloadUrl;
 
             if (!downloadUrl) {
                 if (licenseKey && licenseKey.trim().length > 0) {
@@ -70,7 +117,10 @@ export class GeoIpDownloaderService {
                 }
             }
 
-            this.logger.log(`Starting MaxMind database download from: ${downloadUrl.replace(/license_key=[^&]+/, 'license_key=***')}`);
+            Logger.info(
+                `Starting MaxMind database download from: ${downloadUrl.replace(/license_key=[^&]+/, 'license_key=***')}`,
+                LOGGER_CTX
+            );
 
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 60000); // 60s timeout
@@ -113,7 +163,7 @@ export class GeoIpDownloaderService {
             }
 
             // Determine target write path
-            let targetPath = options?.targetPath || process.env.MAXMIND_DB_PATH;
+            let targetPath = options?.targetPath || this.pluginOptions?.dbPath;
             if (!targetPath) {
                 const cwd = process.cwd();
                 if (cwd.endsWith('server') || cwd.endsWith('server\\') || cwd.endsWith('server/')) {
@@ -154,7 +204,10 @@ export class GeoIpDownloaderService {
             const stats = fs.statSync(targetPath);
             const lastModified = stats.mtime.toISOString();
 
-            this.logger.log(`MaxMind database successfully updated and hot-reloaded: ${targetPath} (${mmdbBuffer.length} bytes)`);
+            Logger.info(
+                `MaxMind database successfully updated and hot-reloaded: ${targetPath} (${mmdbBuffer.length} bytes)`,
+                LOGGER_CTX
+            );
 
             return {
                 success: true,
@@ -164,7 +217,7 @@ export class GeoIpDownloaderService {
                 lastModified,
             };
         } catch (err: any) {
-            this.logger.error(`MaxMind update error: ${err.message}`);
+            Logger.error(`MaxMind update error: ${err.message}`, LOGGER_CTX);
             return {
                 success: false,
                 message: `MaxMind update failed: ${err.message}`,

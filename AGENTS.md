@@ -8,6 +8,7 @@ This document is the primary operational and architectural guide for developers 
 
 - **Vendure Backend**: [`apps/server`](file:///c:/laragon/www/vendure/apps/server) (NestJS, TypeORM, PostgreSQL, GraphQL APIs).
 - **Domain Plugin Packages**: [`apps/packages/`](file:///c:/laragon/www/vendure/apps/packages)
+  - [`geoip`](file:///c:/laragon/www/vendure/apps/packages/geoip) (`@suisuto/vendure-geoip-plugin`): Hybrid MaxMind MMDB + remote IP-API fallback, proxy header enrichment.
   - [`multi-market`](file:///c:/laragon/www/vendure/apps/packages/multi-market) (`@suisuto/vendure-multi-market-plugin`): Regional market routing, detection, geo-IP, merchandising.
   - [`multi-hub`](file:///c:/laragon/www/vendure/apps/packages/multi-hub) (`@suisuto/vendure-multi-hub-plugin`): Dual-hub inventory allocation, physical stock locations, split-hub shipping.
 - **TanStack Start Storefront**: [`apps/storefront`](file:///c:/laragon/www/vendure/apps/storefront) (React 19, TanStack Router, Vite, Nitro on `:3001`).
@@ -17,6 +18,7 @@ This document is the primary operational and architectural guide for developers 
 - **Start only TanStack storefront**: `pnpm run dev:storefront`.
 - **Run with Docker (Local Testing)**: `docker compose -f docker-compose.local.yml up --build`
 - **Run with Docker (Production)**: `docker compose -f docker-compose.prod.yml up -d`
+- **Test geoip plugin**: `pnpm run test:geoip` (or `pnpm --filter @suisuto/vendure-geoip-plugin test`).
 - **Test multi-market plugin**: `pnpm run test:multi-market` (or `pnpm --filter @suisuto/vendure-multi-market-plugin test`).
 - **Test multi-hub plugin**: `pnpm run test:multi-hub` (or `pnpm --filter @suisuto/vendure-multi-hub-plugin test`).
 
@@ -41,14 +43,16 @@ This document is the primary operational and architectural guide for developers 
 
 ## 3. Vendure Backend Development Guidelines
 
-- **Plugin Architecture**: Implement domain logic as modular Vendure plugin packages inside `apps/packages/`.
-- **Market Routing & Allocation**: Multi-Market (`@suisuto/vendure-multi-market-plugin`) and Multi-Hub (`@suisuto/vendure-multi-hub-plugin`) manage channel detection, Geo-IP, stock locations, and split fulfillment.
+- **Plugin Architecture**: Implement domain logic as modular Vendure plugin packages inside `apps/packages/`. Keep plugin-specific `customFields`, `settingsStoreFields`, and strategies self-contained inside each plugin's `configuration` callback rather than `apps/server/src/vendure-config.ts`.
+- **Plugin Configuration (No `process.env` in Plugins)**: Never read `process.env` directly inside plugin packages. Read environment variables in `apps/server/src/vendure-config.ts` and pass them through `Plugin.init(...)` options and DI option tokens.
+- **Market Routing & Allocation**: GeoIP (`@suisuto/vendure-geoip-plugin`), Multi-Market (`@suisuto/vendure-multi-market-plugin`), and Multi-Hub (`@suisuto/vendure-multi-hub-plugin`) manage GeoIP detection, channel routing, stock locations, and split fulfillment.
 - **Database Migrations**:
   - Never set `dbConnectionOptions.synchronize: true` in production environments.
   - Generate and run TypeORM migrations using `npx vendure migrate -r`.
-- **Permissions & Security**:
-  - Admin mutations must be decorated with `@Allow(Permission.SuperAdmin, Permission.Authenticated)`.
-  - Always pass `RequestContext` (`ctx`) to Vendure services and `TransactionalConnection` calls.
+- **Transactions, Context & Job Queues**:
+  - Admin mutations must be decorated with `@Allow(Permission.SuperAdmin, Permission.Authenticated)` and `@Transaction()` when mutating database state.
+  - Always pass `RequestContext` (`ctx`) to Vendure services and `TransactionalConnection` calls (and use the inner `txCtx` inside `connection.withTransaction(ctx, async txCtx => ...)`).
+  - Create custom background job queues in `onModuleInit()` via `JobQueueService.createQueue(...)` for long-running downloads or external webhooks.
   - Never commit `.env` files, API tokens, or runtime data.
 
 ---

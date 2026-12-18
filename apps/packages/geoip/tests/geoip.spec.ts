@@ -76,6 +76,15 @@ describe('GeoIP Hybrid Plugin Test Suite', () => {
             const country = await service.resolveCountry(req);
             assert.strictEqual(country, null);
         });
+
+        it('resolves mockCountry option when allowMockHeaders is true', async () => {
+            const service = new GeoIpHybridService({
+                allowMockHeaders: true,
+                mockCountry: 'BD',
+            });
+            const country = await service.resolveCountry({ headers: {} });
+            assert.strictEqual(country, 'BD');
+        });
     });
 
     describe('3. Client IP Extraction', () => {

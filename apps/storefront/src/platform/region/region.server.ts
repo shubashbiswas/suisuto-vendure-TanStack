@@ -1,4 +1,4 @@
-import { getCookie, getRequest, setCookie } from "@tanstack/react-start/server";
+import { deleteCookie, getCookie, getRequest, setCookie } from "@tanstack/react-start/server";
 import { cachedPublicData } from "../cache/public-cache.ts";
 import { env } from "../env.server.ts";
 import {
@@ -10,10 +10,26 @@ import {
 } from "./region.types.ts";
 
 export const REGION_COOKIE = "vendure-region";
+export const PREFERRED_MARKET_COOKIE = "preferred_market";
 
 let dynamicMarketsMemoryCache: RegionConfig[] = [
 	DEFAULT_GLOBAL_REGION,
 ];
+
+function normalizeRegionCookieValue(val: unknown): MarketRegion | undefined {
+	if (val && typeof val === "string") {
+		const normalized = val.trim().toLowerCase();
+		if (
+			normalized.length > 0 &&
+			/^[a-z0-9-]+$/.test(normalized) &&
+			!normalized.startsWith("_") &&
+			normalized !== "api"
+		) {
+			return normalized as MarketRegion;
+		}
+	}
+	return undefined;
+}
 
 export function setRegionCookie(region: MarketRegion) {
 	setCookie(REGION_COOKIE, region, {
@@ -23,24 +39,46 @@ export function setRegionCookie(region: MarketRegion) {
 	});
 }
 
-export function getRegionCookie(): MarketRegion | undefined {
+export function setPreferredMarketCookie(
+	region: MarketRegion,
+	options?: { cookieName?: string; maxAgeDays?: number },
+) {
+	const name = options?.cookieName || PREFERRED_MARKET_COOKIE;
+	const maxAgeDays = options?.maxAgeDays ?? 365;
+	setCookie(name, region, {
+		path: "/",
+		httpOnly: true,
+		sameSite: "lax",
+		secure: env.NODE_ENV === "production",
+		...(maxAgeDays > 0 ? { maxAge: 60 * 60 * 24 * maxAgeDays } : {}),
+	});
+}
+
+export function clearPreferredMarketCookie(cookieName = PREFERRED_MARKET_COOKIE) {
+	deleteCookie(cookieName, {
+		path: "/",
+		httpOnly: true,
+		sameSite: "lax",
+		secure: env.NODE_ENV === "production",
+	});
+}
+
+export function getPreferredMarketCookie(
+	cookieName = PREFERRED_MARKET_COOKIE,
+): MarketRegion | undefined {
 	try {
-		const val = getCookie(REGION_COOKIE);
-		if (val && typeof val === "string") {
-			const normalized = val.trim().toLowerCase();
-			if (
-				normalized.length > 0 &&
-				/^[a-z0-9-]+$/.test(normalized) &&
-				!normalized.startsWith("_") &&
-				normalized !== "api"
-			) {
-				return normalized as MarketRegion;
-			}
-		}
+		return normalizeRegionCookieValue(getCookie(cookieName));
 	} catch {
 		return undefined;
 	}
-	return undefined;
+}
+
+export function getRegionCookie(): MarketRegion | undefined {
+	try {
+		return normalizeRegionCookieValue(getCookie(REGION_COOKIE));
+	} catch {
+		return undefined;
+	}
 }
 
 /**

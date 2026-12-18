@@ -4,6 +4,37 @@ export interface GeoProvider {
     getCountry(request: unknown): Promise<string | null>;
 }
 
+export type RootRoutingMode = 'immediate' | 'prompt';
+
+export type RedirectStatusCode = 302 | 303 | 307;
+
+export interface MarketRoutingSettings {
+    enabled: boolean;
+    routingMode: RootRoutingMode;
+    redirectStatusCode: RedirectStatusCode;
+    preferenceCookieName: string;
+    preferenceCookieMaxAgeDays: number;
+    skipCrawlers: boolean;
+    trustedProxyCidrs: string[];
+    bypassQueryParam: string;
+}
+
+export type UpdateMarketRoutingSettingsInput = Partial<MarketRoutingSettings>;
+
+export type RootRoutingAction = 'REDIRECT' | 'PROMPT' | 'NONE';
+
+export interface RootRoutingDecision {
+    action: RootRoutingAction;
+    reason: string;
+    statusCode?: number;
+    targetMarketCode?: string;
+    targetUrl?: string;
+    detectedCountry?: string;
+    matchedStrategy?: MarketResolutionStrategy;
+    isCrawler: boolean;
+    cacheControl: string;
+}
+
 export interface MultiMarketPluginOptions {
     defaultMarketCode?: string;
     geoProvider?: GeoProvider;
@@ -12,6 +43,7 @@ export interface MultiMarketPluginOptions {
     cacheTtlMs?: number;
     storefrontRevalidateUrl?: string;
     revalidateSecret?: string;
+    routingSettings?: Partial<MarketRoutingSettings>;
 }
 
 export interface MarketNavigationItem {

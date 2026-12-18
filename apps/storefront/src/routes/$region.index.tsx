@@ -33,6 +33,8 @@ export const Route = createFileRoute("/$region/")({
 		const head = storefrontHead({
 			title,
 			description,
+			availableRegions: loaderData?.availableRegions,
+			hreflangMapping: loaderData?.marketConfig?.seo?.hreflang,
 		});
 		const firstProduct = loaderData?.products?.[0];
 		const preview = firstProduct
