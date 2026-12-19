@@ -111,16 +111,16 @@ export function QuickViewDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-3xl p-0 overflow-hidden rounded-none gap-0">
+			<DialogContent className="w-[calc(100%-2rem)] max-w-sm md:max-w-3xl max-h-[90dvh] overflow-y-auto md:overflow-hidden p-0 rounded-none gap-0">
 				<DialogTitle className="sr-only">{productName} Quick View</DialogTitle>
 				{loading && !product ? (
-					<div className="p-16 flex items-center justify-center gap-3 text-xs font-mono uppercase tracking-widest text-muted-foreground">
+					<div className="p-12 md:p-16 flex items-center justify-center gap-3 text-xs font-mono uppercase tracking-widest text-muted-foreground">
 						<Loader2 className="size-4 animate-spin" />
 						<span>Loading Atelier Piece…</span>
 					</div>
 				) : product ? (
 					<div className="grid grid-cols-1 md:grid-cols-2">
-						<div className="relative aspect-[3/4] bg-secondary/30">
+						<div className="relative aspect-[4/5] max-h-[55dvh] w-full md:max-h-none md:aspect-[3/4] bg-secondary/30 shrink-0">
 							{images[0] && (
 								<Image
 									src={productDetailImageUrl(images[0].preview, 768)}
@@ -132,17 +132,17 @@ export function QuickViewDialog({
 							)}
 						</div>
 
-						<div className="p-6 flex flex-col justify-between gap-5">
-							<div className="space-y-4">
-								<div>
-									<span className="text-[10px] font-mono uppercase tracking-[0.25em] text-muted-foreground">
+						<div className="p-4 sm:p-5 md:p-6 flex flex-col justify-between gap-3.5 md:gap-5">
+							<div className="space-y-3 md:space-y-4">
+								<div className="pr-7 md:pr-0">
+									<span className="text-[9px] md:text-[10px] font-mono uppercase tracking-[0.25em] text-muted-foreground">
 										Quick View
 									</span>
-									<h2 className="font-serif text-2xl font-light text-foreground mt-1">
+									<h2 className="font-serif text-lg md:text-2xl font-light text-foreground mt-0.5 md:mt-1 leading-snug line-clamp-2">
 										{product.name}
 									</h2>
 									{selectedVariant && data && (
-										<p className="font-serif text-xl mt-1">
+										<p className="font-serif text-base md:text-xl mt-0.5 md:mt-1">
 											<Price
 												value={selectedVariant.priceWithTax}
 												currencyCode={data.currencyCode}
@@ -153,7 +153,7 @@ export function QuickViewDialog({
 
 								{product.description && (
 									<div
-										className="text-xs text-muted-foreground line-clamp-3 leading-relaxed"
+										className="hidden md:block text-xs text-muted-foreground line-clamp-3 leading-relaxed"
 										// Vendure product descriptions are sanitized HTML snippets
 										dangerouslySetInnerHTML={{ __html: product.description }}
 									/>
