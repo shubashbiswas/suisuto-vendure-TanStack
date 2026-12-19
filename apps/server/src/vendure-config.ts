@@ -12,6 +12,7 @@ import { DashboardPlugin } from '@vendure/dashboard/plugin';
 import { GraphiqlPlugin } from '@vendure/graphiql-plugin';
 import { MultiHubPlugin } from '@suisuto/vendure-multi-hub-plugin';
 import { CLOUDFLARE_IP_RANGES, MultisitePlugin } from '@suisuto/vendure-multisite-plugin';
+import { JewelleryPricePlugin, type MarketPreset } from 'vendure-jewellery-price';
 import { CoutureTailoringPriceStrategy } from './strategies/couture-tailoring-price.strategy';
 import {
     codPaymentHandler,
@@ -268,6 +269,14 @@ export const config: VendureConfig = {
                 downloadUrl: process.env.MAXMIND_DOWNLOAD_URL,
                 mockCountry: process.env.DEV_MOCK_COUNTRY,
             },
+        }),
+        JewelleryPricePlugin.init({
+            marketPreset: (process.env.JEWELLERY_MARKET_PRESET as MarketPreset) || 'BD',
+            seedMarketPresets: ['BD', 'IN', 'GLOBAL'],
+            seedDefaults: true,
+            enableOrderSnapshotting: true,
+            jewelleryFacetValueCode: 'jewellery',
+            syncFacetValues: true,
         }),
     ],
 };

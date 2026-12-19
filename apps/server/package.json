@@ -22,6 +22,7 @@
     "@nestjs/terminus": "^12.2.1",
     "@suisuto/vendure-multi-hub-plugin": "workspace:*",
     "@suisuto/vendure-multisite-plugin": "workspace:*",
+    "vendure-jewellery-price": "workspace:*",
     "@vendure/asset-server-plugin": "^3.8.3",
     "@vendure/core": "^3.8.3",
     "@vendure/dashboard": "^3.8.3",

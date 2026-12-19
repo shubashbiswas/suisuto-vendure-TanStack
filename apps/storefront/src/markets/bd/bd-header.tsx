@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CartIcon } from "@/site/navigation/navbar/cart-icon";
 import { WishlistIcon } from "@/site/navigation/navbar/wishlist-icon";
 import { MobileNav } from "@/site/navigation/navbar/mobile-nav";
+import { NavbarCollections } from "@/site/navigation/navbar/navbar-collections";
 import { NavbarUser } from "@/site/navigation/navbar/navbar-user";
 import { NavigationLink } from "@/site/navigation/navigation-link";
 import { SearchInput } from "@/site/navigation/search-input";
@@ -52,7 +53,7 @@ export function BdHeader({
 				<div className="bg-background/95 backdrop-blur-xl border-b border-border/50 pt-px">
 					<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 						<div className="flex items-center justify-between h-16 sm:h-20 gap-4">
-							{/* Left: Mobile Nav & Desktop Search */}
+							{/* Left: Mobile Nav & Desktop Main Menu */}
 							<div className="flex-1 flex items-center justify-start gap-3">
 								<Suspense>
 									<MobileNav
@@ -65,11 +66,11 @@ export function BdHeader({
 									/>
 								</Suspense>
 
-								<div className="hidden md:flex max-w-xs lg:max-w-sm w-full">
-									<Suspense fallback={<SearchInputSkeleton />}>
-										<SearchInput />
+								<nav className="hidden lg:flex items-center">
+									<Suspense>
+										<NavbarCollections collections={collections} />
 									</Suspense>
-								</div>
+								</nav>
 							</div>
 
 							{/* Center: Brand Logo */}
@@ -89,30 +90,38 @@ export function BdHeader({
 								</NavigationLink>
 							</div>
 
-							{/* Right: Account, Wishlist & Cart */}
-							<div className="flex-1 flex items-center justify-end gap-1.5 sm:gap-2">
-								<div className="hidden sm:flex">
-									{personalized ? (
-										<Await promise={personalized} fallback={<NavbarUserSkeleton />}>
-											{(data) => <NavbarUser firstName={data.customerFirstName} />}
-										</Await>
-									) : (
-										<NavbarUserSkeleton />
-									)}
+							{/* Right: Search, Account, Wishlist & Cart */}
+							<div className="flex-1 flex items-center justify-end gap-2 sm:gap-3">
+								<div className="hidden md:flex">
+									<Suspense fallback={<SearchInputSkeleton />}>
+										<SearchInput />
+									</Suspense>
 								</div>
 
-								<WishlistIcon />
+								<div className="flex items-center gap-1.5 sm:gap-2">
+									<div className="hidden sm:flex">
+										{personalized ? (
+											<Await promise={personalized} fallback={<NavbarUserSkeleton />}>
+												{(data) => <NavbarUser firstName={data.customerFirstName} />}
+											</Await>
+										) : (
+											<NavbarUserSkeleton />
+										)}
+									</div>
 
-								{personalized ? (
-									<Await
-										promise={personalized}
-										fallback={<Skeleton className="h-9 w-16 rounded-none" />}
-									>
-										{(data) => <CartIcon cartItemCount={data.cartItemCount} />}
-									</Await>
-								) : (
-									<CartIcon cartItemCount={0} />
-								)}
+									<WishlistIcon />
+
+									{personalized ? (
+										<Await
+											promise={personalized}
+											fallback={<Skeleton className="h-9 w-16 rounded-none" />}
+										>
+											{(data) => <CartIcon cartItemCount={data.cartItemCount} />}
+										</Await>
+									) : (
+										<CartIcon cartItemCount={0} />
+									)}
+								</div>
 							</div>
 						</div>
 					</div>
