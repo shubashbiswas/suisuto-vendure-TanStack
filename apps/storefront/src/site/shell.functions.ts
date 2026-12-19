@@ -92,9 +92,12 @@ export const getPublicShellData = createServerFn({ method: "GET" }).handler(
 export const getPersonalizedShellData = createServerFn({ method: "GET" })
 	.middleware([noStoreMiddleware])
 	.handler(async () => {
+		await getDynamicRegions();
+		const activeRegion = getActiveRegionOnServer();
+		const channelToken = getChannelTokenForRegion(activeRegion);
 		const [customerResult, orderResult] = await Promise.all([
-			queryOnServer(GetActiveCustomerQuery, {}, { useAuthToken: true }),
-			queryOnServer(GetActiveOrderQuery, {}, { useAuthToken: true }),
+			queryOnServer(GetActiveCustomerQuery, {}, { useAuthToken: true, channelToken }),
+			queryOnServer(GetActiveOrderQuery, {}, { useAuthToken: true, channelToken }),
 		]);
 		const customer = readFragment(
 			ActiveCustomerFragment,

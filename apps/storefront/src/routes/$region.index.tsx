@@ -21,7 +21,7 @@ export const Route = createFileRoute("/$region/")({
 		return data;
 	},
 	staleTime: 30_000,
-	head: ({ loaderData }) => {
+	head: ({ loaderData, params }) => {
 		const regionName = loaderData?.marketConfig?.name || loaderData?.regionConfig?.name || "Market";
 		const title =
 			loaderData?.marketConfig?.seo?.siteTitle ||
@@ -33,6 +33,7 @@ export const Route = createFileRoute("/$region/")({
 		const head = storefrontHead({
 			title,
 			description,
+			region: loaderData?.regionConfig?.code || params.region?.trim().toLowerCase(),
 			availableRegions: loaderData?.availableRegions,
 			hreflangMapping: loaderData?.marketConfig?.seo?.hreflang,
 		});

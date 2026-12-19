@@ -58,6 +58,8 @@ docker-compose.*.override.yml
 .docker/
 pgdata/
 docker-data/
+*.dump
+apps/server/data/backups/
 
 # Testing, Quality & Coverage Tools
 .playwright/

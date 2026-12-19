@@ -1,6 +1,6 @@
 {
   "name": "server",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "scripts": {
     "dev:server": "vendure dev server",
@@ -14,16 +14,14 @@
     "start:server": "node ./dist/index.js",
     "start:worker": "node ./dist/index-worker.js",
     "start": "vendure start all",
-    "test:geoip": "pnpm --filter @suisuto/vendure-geoip-plugin test",
-    "test:multi-market": "pnpm --filter @suisuto/vendure-multi-market-plugin test"
+    "test:multisite": "pnpm --filter @suisuto/vendure-multisite-plugin test"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.0",
     "@nestjs/graphql": "~14.0.3",
     "@nestjs/terminus": "^12.2.1",
-    "@suisuto/vendure-geoip-plugin": "workspace:*",
     "@suisuto/vendure-multi-hub-plugin": "workspace:*",
-    "@suisuto/vendure-multi-market-plugin": "workspace:*",
+    "@suisuto/vendure-multisite-plugin": "workspace:*",
     "@vendure/asset-server-plugin": "^3.8.3",
     "@vendure/core": "^3.8.3",
     "@vendure/dashboard": "^3.8.3",

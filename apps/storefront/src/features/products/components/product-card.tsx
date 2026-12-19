@@ -61,8 +61,8 @@ export function ProductCard({
     e.stopPropagation();
 
     if (!isSingleVariant) {
-      // Multi-variant: navigate to product page to select options
-      router.push(`/products/${product.slug}`);
+      // Multi-variant: open Quick View dialog to select preselected options without leaving the collection
+      setQuickViewOpen(true);
       return;
     }
 
@@ -172,14 +172,14 @@ export function ProductCard({
             }}
             aria-label={`Quick view ${product.productName}`}
             title="Quick View"
-            className="size-8 rounded-full bg-background/85 hover:bg-background backdrop-blur-md border border-border/60 flex items-center justify-center text-foreground/80 hover:text-foreground opacity-0 group-hover:opacity-100 transition-all shadow-xs"
+            className="size-8 rounded-full bg-background/85 hover:bg-background backdrop-blur-md border border-border/60 flex items-center justify-center text-foreground/80 hover:text-foreground opacity-90 md:opacity-0 md:group-hover:opacity-100 transition-all shadow-xs"
           >
             <Eye className="size-3.5" />
           </button>
         </div>
 
-        {/* Add to Cart / Select Options hover button */}
-        <div className="absolute inset-x-3 bottom-3 z-10 translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
+        {/* Add to Cart / Select Options action bar */}
+        <div className="absolute inset-x-3 bottom-3 z-10 opacity-100 md:translate-y-2 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 transition-all duration-300">
           <button
             type="button"
             onClick={handleAddToCart}

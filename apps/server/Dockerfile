@@ -26,9 +26,8 @@ RUN pnpm install --filter server... --frozen-lockfile
 COPY apps/server ./apps/server
 
 # Build plugin packages, dashboard (vite), server (tsc), and worker (tsc)
-RUN pnpm --filter @suisuto/vendure-geoip-plugin build && \
-    pnpm --filter @suisuto/vendure-multi-hub-plugin build && \
-    pnpm --filter @suisuto/vendure-multi-market-plugin build && \
+RUN pnpm --filter @suisuto/vendure-multi-hub-plugin build && \
+    pnpm --filter @suisuto/vendure-multisite-plugin build && \
     pnpm --filter server build
 
 # =============================================================
@@ -48,14 +47,12 @@ RUN corepack enable && corepack prepare pnpm@12.11.2 --activate
 # Copy workspace and lock files
 COPY pnpm-lock.yaml package.json pnpm-workspace.yaml* .npmrc* ./
 COPY apps/server/package.json ./apps/server/
-COPY apps/packages/geoip/package.json ./apps/packages/geoip/
 COPY apps/packages/multi-hub/package.json ./apps/packages/multi-hub/
-COPY apps/packages/multi-market/package.json ./apps/packages/multi-market/
+COPY apps/packages/multisite/package.json ./apps/packages/multisite/
 
 # Copy compiled plugin packages from builder (dist only, no devDependencies)
-COPY --from=builder /app/apps/packages/geoip/dist ./apps/packages/geoip/dist
 COPY --from=builder /app/apps/packages/multi-hub/dist ./apps/packages/multi-hub/dist
-COPY --from=builder /app/apps/packages/multi-market/dist ./apps/packages/multi-market/dist
+COPY --from=builder /app/apps/packages/multisite/dist ./apps/packages/multisite/dist
 
 # Install only production dependencies for server and clean pnpm cache
 RUN pnpm install --prod --filter server... --frozen-lockfile && \

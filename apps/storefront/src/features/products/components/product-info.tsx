@@ -83,21 +83,34 @@ export function ProductInfo({product, searchParams, currencyCode}: ProductInfoPr
     const isSubmitting = useRef(false);
     const addProductToCart = useServerFn(addToCart);
 
-    // Initialize selected options from URL
+    // Initialize selected options from URL, falling back to the lowest-priced (base) variant
     const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(() => {
         const initialOptions: Record<string, string> = {};
 
-        // Load from URL search params
+        // 1. Respect any selection already passed via URL search params (e.g. from Quick View)
         product.optionGroups.forEach((group) => {
             const paramValue = searchParams[group.code];
             if (typeof paramValue === 'string') {
-                // Find the option by code
                 const option = group.options.find((opt) => opt.code === paramValue);
                 if (option) {
                     initialOptions[group.id] = option.id;
                 }
             }
         });
+
+        // 2. For any remaining unselected group, preselect the lowest-priced (base) variant
+        if (product.variants.length > 0 && Object.keys(initialOptions).length < product.optionGroups.length) {
+            const baseVariant = product.variants.reduce(
+                (lowest, current) =>
+                    current.priceWithTax < lowest.priceWithTax ? current : lowest,
+                product.variants[0],
+            );
+            for (const opt of baseVariant?.options ?? []) {
+                if (!initialOptions[opt.groupId]) {
+                    initialOptions[opt.groupId] = opt.id;
+                }
+            }
+        }
 
         return initialOptions;
     });

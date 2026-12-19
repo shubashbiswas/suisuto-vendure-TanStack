@@ -6,7 +6,7 @@ import { Price } from "@/features/pricing/price";
 import { adjustQuantity, applyPromotionCode, removeFromCart, removePromotionCode, type CartActionResult } from "@/features/cart/routes/actions";
 import { getCartRouteData } from "@/features/cart/cart.functions";
 import { useCartDrawer } from "@/features/cart/context/cart-drawer-context";
-import { Link, useRouter } from "@/platform/tanstack/navigation";
+import { Link, useActiveRegion, useRouter } from "@/platform/tanstack/navigation";
 import { useServerFn } from "@tanstack/react-start";
 import { Minus, Plus, ShoppingBag, Trash2, ArrowRight, Scissors, Tag, Truck, X } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +17,7 @@ type OrderType = Awaited<ReturnType<typeof getCartRouteData>>;
 
 export function CartDrawer() {
 	const { isOpen, closeCartDrawer } = useCartDrawer();
+	const activeRegion = useActiveRegion();
 	const router = useRouter();
 	const [activeOrder, setActiveOrder] = useState<OrderType | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
@@ -32,14 +33,14 @@ export function CartDrawer() {
 	const loadCart = useCallback(async () => {
 		try {
 			setIsLoading(true);
-			const order = await fetchCart();
+			const order = await fetchCart({ data: { region: activeRegion ?? undefined } });
 			setActiveOrder(order);
 		} catch {
 			// fallback
 		} finally {
 			setIsLoading(false);
 		}
-	}, [fetchCart]);
+	}, [fetchCart, activeRegion]);
 
 	useEffect(() => {
 		if (isOpen) {

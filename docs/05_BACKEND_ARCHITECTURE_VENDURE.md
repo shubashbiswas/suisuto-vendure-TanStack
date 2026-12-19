@@ -8,7 +8,7 @@ The backend lives in `apps/server` and is powered by Vendure 3.x with TypeScript
 vendure/
 ├── apps/
 │   ├── packages/
-│   │   ├── multi-market/             <-- Regional routing & Geo-IP (@suisuto/vendure-multi-market-plugin)
+│   │   ├── multisite/                <-- Regional routing & hybrid GeoIP (@suisuto/vendure-multisite-plugin)
 │   │   └── multi-hub/                <-- Dual-hub stock allocation & split fulfillment (@suisuto/vendure-multi-hub-plugin)
 │   └── server/
 │       ├── src/
@@ -198,7 +198,7 @@ Vendure native roles are created to enforce regional agent scoping:
 Run the automated test suites for backend domain plugins:
 
 ```bash
-pnpm run test:multi-market     # Multi-market routing & Geo-IP tests (36 passing)
+pnpm run test:multisite        # Multisite routing & hybrid GeoIP tests
 pnpm run test:multi-hub        # Multi-hub allocation & split-shipping tests (17 passing)
 ```
 

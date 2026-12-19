@@ -8,6 +8,7 @@ interface StorefrontHeadOptions {
     path?: string;
     image?: string | null;
     noIndex?: boolean;
+    region?: string;
     availableRegions?: Array<{ code: string; defaultLanguageCode?: string }>;
     hreflangMapping?: Record<string, string>;
 }
@@ -65,12 +66,19 @@ export function storefrontHead({
     path = '/',
     image,
     noIndex,
+    region,
     availableRegions,
     hreflangMapping,
 }: StorefrontHeadOptions) {
     const locale = getLocale();
-    const localizedPath = `/${locale}${path === '/' ? '' : path}`;
-    const canonical = new URL(localizedPath, SITE_URL).href;
+    const cleanPath = path === '/' ? '' : `/${path.replace(/^\/+|\/+$/g, '')}`;
+    const normalizedRegion = region?.trim().toLowerCase();
+    const canonicalPath = normalizedRegion
+        ? normalizedRegion === 'global'
+            ? cleanPath || '/'
+            : `/${normalizedRegion}${cleanPath}`
+        : `/${locale}${cleanPath}`;
+    const canonical = new URL(canonicalPath, SITE_URL).href;
     const absoluteTitle = title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`;
     return {
         meta: [

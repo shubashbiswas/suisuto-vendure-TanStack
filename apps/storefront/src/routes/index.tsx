@@ -28,6 +28,7 @@ export const Route = createFileRoute("/")({
 		const head = storefrontHead({
 			title,
 			description,
+			region: "global",
 			availableRegions: loaderData?.availableRegions,
 			hreflangMapping: loaderData?.marketConfig?.seo?.hreflang,
 		});

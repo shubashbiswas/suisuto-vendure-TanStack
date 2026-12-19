@@ -10,9 +10,8 @@ import { defaultEmailHandlers, EmailPlugin, FileBasedTemplateLoader } from '@ven
 import { AssetServerPlugin } from '@vendure/asset-server-plugin';
 import { DashboardPlugin } from '@vendure/dashboard/plugin';
 import { GraphiqlPlugin } from '@vendure/graphiql-plugin';
-import { GeoIpPlugin } from '@suisuto/vendure-geoip-plugin';
 import { MultiHubPlugin } from '@suisuto/vendure-multi-hub-plugin';
-import { MultiMarketPlugin } from '@suisuto/vendure-multi-market-plugin';
+import { CLOUDFLARE_IP_RANGES, MultisitePlugin } from '@suisuto/vendure-multisite-plugin';
 import { CoutureTailoringPriceStrategy } from './strategies/couture-tailoring-price.strategy';
 import {
     codPaymentHandler,
@@ -33,6 +32,16 @@ const storefrontPublicUrl = (
     (IS_DEV ? 'http://localhost:3001' : 'https://suisuto.com')
 ).replace(/\/+$/, '');
 const smtpHost = process.env.SMTP_HOST?.trim();
+
+const trustedProxyCidrsEnv = process.env.TRUSTED_PROXY_CIDRS?.trim();
+const trustedProxyCidrs = trustedProxyCidrsEnv
+    ? trustedProxyCidrsEnv.toLowerCase() === 'cloudflare'
+        ? CLOUDFLARE_IP_RANGES
+        : trustedProxyCidrsEnv
+              .split(',')
+              .map(c => c.trim())
+              .filter(Boolean)
+    : [];
 
 export const config: VendureConfig = {
     apiOptions: {
@@ -243,20 +252,22 @@ export const config: VendureConfig = {
             appDir: path.join(__dirname, '../dist/dashboard'),
             viteDevServerPort: 0,
         }),
-        GeoIpPlugin.init({
-            fallbackApiEnabled: true,
-            dbPath: process.env.MAXMIND_DB_PATH,
-            licenseKey: process.env.MAXMIND_LICENSE_KEY,
-            downloadUrl: process.env.MAXMIND_DOWNLOAD_URL,
-            allowMockHeaders: IS_DEV,
-            mockCountry: process.env.DEV_MOCK_COUNTRY,
-        }),
         MultiHubPlugin.init(),
-        MultiMarketPlugin.init({
+        MultisitePlugin.init({
             defaultMarketCode: 'global',
             allowMockHeaders: IS_DEV,
+            ...(trustedProxyCidrs.length > 0
+                ? { routingSettings: { trustedProxyCidrs } }
+                : {}),
             storefrontRevalidateUrl: `${(process.env.STOREFRONT_URL || storefrontPublicUrl).replace(/\/+$/, '')}/api/revalidate`,
             revalidateSecret: process.env.REVALIDATION_SECRET,
+            geoip: {
+                fallbackApiEnabled: true,
+                dbPath: process.env.MAXMIND_DB_PATH,
+                licenseKey: process.env.MAXMIND_LICENSE_KEY,
+                downloadUrl: process.env.MAXMIND_DOWNLOAD_URL,
+                mockCountry: process.env.DEV_MOCK_COUNTRY,
+            },
         }),
     ],
 };

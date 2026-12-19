@@ -102,7 +102,7 @@ export function NavbarCollections({ collections }: NavbarCollectionsProps) {
 				{isMegaOpen && (
 					<section
 						aria-label="Collections Mega Menu"
-						className="fixed left-0 right-0 top-full mt-0 w-screen bg-background/95 backdrop-blur-2xl border-b border-border/60 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-300"
+						className="fixed inset-x-0 top-full mt-0 w-full bg-background/95 backdrop-blur-2xl border-b border-border/60 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-300"
 						onMouseEnter={handleMouseEnter}
 						onMouseLeave={handleMouseLeave}
 					>

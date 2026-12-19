@@ -15,6 +15,7 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
@@ -31,11 +32,13 @@ import { Route as RegionAccountRouteImport } from './routes/$region.account'
 import { Route as RegionCartRouteImport } from './routes/$region.cart'
 import { Route as RegionCheckoutRouteImport } from './routes/$region.checkout'
 import { Route as RegionForgotPasswordRouteImport } from './routes/$region.forgot-password'
+import { Route as RegionPrivacyPolicyRouteImport } from './routes/$region.privacy-policy'
 import { Route as RegionRegisterRouteImport } from './routes/$region.register'
 import { Route as RegionResetPasswordRouteImport } from './routes/$region.reset-password'
 import { Route as RegionSearchRouteImport } from './routes/$region.search'
 import { Route as RegionShopRouteImport } from './routes/$region.shop'
 import { Route as RegionSignInRouteImport } from './routes/$region.sign-in'
+import { Route as RegionTermsOfServiceRouteImport } from './routes/$region.terms-of-service'
 import { Route as RegionTrackOrderRouteImport } from './routes/$region.track-order'
 import { Route as RegionVerifyRouteImport } from './routes/$region.verify'
 import { Route as RegionVerifyPendingRouteImport } from './routes/$region.verify-pending'
@@ -52,6 +55,10 @@ import { Route as OrderConfirmationCodeRouteImport } from './routes/order-confir
 import { Route as PageSlugRouteImport } from './routes/page.$slug'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as ProductsSlugRouteImport } from './routes/products.$slug'
+import { Route as RegionAccountAddressesRouteImport } from './routes/$region.account.addresses'
+import { Route as RegionAccountOrdersRouteImport } from './routes/$region.account.orders'
+import { Route as RegionAccountProfileRouteImport } from './routes/$region.account.profile'
+import { Route as RegionAccountVerifyEmailRouteImport } from './routes/$region.account.verify-email'
 import { Route as RegionCampaignSlugRouteImport } from './routes/$region.campaign.$slug'
 import { Route as RegionCollectionSlugRouteImport } from './routes/$region.collection.$slug'
 import { Route as RegionCollectionsSlugRouteImport } from './routes/$region.collections.$slug'
@@ -61,6 +68,8 @@ import { Route as RegionProductSlugRouteImport } from './routes/$region.product.
 import { Route as RegionProductsSlugRouteImport } from './routes/$region.products.$slug'
 import { Route as AccountOrdersIndexRouteImport } from './routes/account/orders.index'
 import { Route as AccountOrdersCodeRouteImport } from './routes/account/orders/$code'
+import { Route as RegionAccountOrdersIndexRouteImport } from './routes/$region.account.orders.index'
+import { Route as RegionAccountOrdersCodeRouteImport } from './routes/$region.account.orders.$code'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -90,6 +99,11 @@ const CheckoutRoute = CheckoutRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
+  id: '/privacy-policy',
+  path: '/privacy-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -172,6 +186,11 @@ const RegionForgotPasswordRoute = RegionForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => RegionRoute,
 } as any)
+const RegionPrivacyPolicyRoute = RegionPrivacyPolicyRouteImport.update({
+  id: '/privacy-policy',
+  path: '/privacy-policy',
+  getParentRoute: () => RegionRoute,
+} as any)
 const RegionRegisterRoute = RegionRegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -195,6 +214,11 @@ const RegionShopRoute = RegionShopRouteImport.update({
 const RegionSignInRoute = RegionSignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
+  getParentRoute: () => RegionRoute,
+} as any)
+const RegionTermsOfServiceRoute = RegionTermsOfServiceRouteImport.update({
+  id: '/terms-of-service',
+  path: '/terms-of-service',
   getParentRoute: () => RegionRoute,
 } as any)
 const RegionTrackOrderRoute = RegionTrackOrderRouteImport.update({
@@ -277,6 +301,27 @@ const ProductsSlugRoute = ProductsSlugRouteImport.update({
   path: '/products/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RegionAccountAddressesRoute = RegionAccountAddressesRouteImport.update({
+  id: '/addresses',
+  path: '/addresses',
+  getParentRoute: () => RegionAccountRoute,
+} as any)
+const RegionAccountOrdersRoute = RegionAccountOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => RegionAccountRoute,
+} as any)
+const RegionAccountProfileRoute = RegionAccountProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => RegionAccountRoute,
+} as any)
+const RegionAccountVerifyEmailRoute =
+  RegionAccountVerifyEmailRouteImport.update({
+    id: '/verify-email',
+    path: '/verify-email',
+    getParentRoute: () => RegionAccountRoute,
+  } as any)
 const RegionCampaignSlugRoute = RegionCampaignSlugRouteImport.update({
   id: '/campaign/$slug',
   path: '/campaign/$slug',
@@ -323,6 +368,17 @@ const AccountOrdersCodeRoute = AccountOrdersCodeRouteImport.update({
   path: '/$code',
   getParentRoute: () => AccountOrdersRoute,
 } as any)
+const RegionAccountOrdersIndexRoute =
+  RegionAccountOrdersIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => RegionAccountOrdersRoute,
+  } as any)
+const RegionAccountOrdersCodeRoute = RegionAccountOrdersCodeRouteImport.update({
+  id: '/$code',
+  path: '/$code',
+  getParentRoute: () => RegionAccountOrdersRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -331,6 +387,7 @@ export interface FileRoutesByFullPath {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -342,15 +399,17 @@ export interface FileRoutesByFullPath {
   '/verify': typeof VerifyRoute
   '/verify-pending': typeof VerifyPendingRoute
   '/wishlist': typeof WishlistRoute
-  '/$region/account': typeof RegionAccountRoute
+  '/$region/account': typeof RegionAccountRouteWithChildren
   '/$region/cart': typeof RegionCartRoute
   '/$region/checkout': typeof RegionCheckoutRoute
   '/$region/forgot-password': typeof RegionForgotPasswordRoute
+  '/$region/privacy-policy': typeof RegionPrivacyPolicyRoute
   '/$region/register': typeof RegionRegisterRoute
   '/$region/reset-password': typeof RegionResetPasswordRoute
   '/$region/search': typeof RegionSearchRoute
   '/$region/shop': typeof RegionShopRoute
   '/$region/sign-in': typeof RegionSignInRoute
+  '/$region/terms-of-service': typeof RegionTermsOfServiceRoute
   '/$region/track-order': typeof RegionTrackOrderRoute
   '/$region/verify': typeof RegionVerifyRoute
   '/$region/verify-pending': typeof RegionVerifyPendingRoute
@@ -368,6 +427,10 @@ export interface FileRoutesByFullPath {
   '/product/$slug': typeof ProductSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/$region/': typeof RegionIndexRoute
+  '/$region/account/addresses': typeof RegionAccountAddressesRoute
+  '/$region/account/orders': typeof RegionAccountOrdersRouteWithChildren
+  '/$region/account/profile': typeof RegionAccountProfileRoute
+  '/$region/account/verify-email': typeof RegionAccountVerifyEmailRoute
   '/$region/campaign/$slug': typeof RegionCampaignSlugRoute
   '/$region/collection/$slug': typeof RegionCollectionSlugRoute
   '/$region/collections/$slug': typeof RegionCollectionsSlugRoute
@@ -377,6 +440,8 @@ export interface FileRoutesByFullPath {
   '/$region/products/$slug': typeof RegionProductsSlugRoute
   '/account/orders/$code': typeof AccountOrdersCodeRoute
   '/account/orders/': typeof AccountOrdersIndexRoute
+  '/$region/account/orders/$code': typeof RegionAccountOrdersCodeRoute
+  '/$region/account/orders/': typeof RegionAccountOrdersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -384,6 +449,7 @@ export interface FileRoutesByTo {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -395,15 +461,17 @@ export interface FileRoutesByTo {
   '/verify': typeof VerifyRoute
   '/verify-pending': typeof VerifyPendingRoute
   '/wishlist': typeof WishlistRoute
-  '/$region/account': typeof RegionAccountRoute
+  '/$region/account': typeof RegionAccountRouteWithChildren
   '/$region/cart': typeof RegionCartRoute
   '/$region/checkout': typeof RegionCheckoutRoute
   '/$region/forgot-password': typeof RegionForgotPasswordRoute
+  '/$region/privacy-policy': typeof RegionPrivacyPolicyRoute
   '/$region/register': typeof RegionRegisterRoute
   '/$region/reset-password': typeof RegionResetPasswordRoute
   '/$region/search': typeof RegionSearchRoute
   '/$region/shop': typeof RegionShopRoute
   '/$region/sign-in': typeof RegionSignInRoute
+  '/$region/terms-of-service': typeof RegionTermsOfServiceRoute
   '/$region/track-order': typeof RegionTrackOrderRoute
   '/$region/verify': typeof RegionVerifyRoute
   '/$region/verify-pending': typeof RegionVerifyPendingRoute
@@ -420,6 +488,9 @@ export interface FileRoutesByTo {
   '/product/$slug': typeof ProductSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/$region': typeof RegionIndexRoute
+  '/$region/account/addresses': typeof RegionAccountAddressesRoute
+  '/$region/account/profile': typeof RegionAccountProfileRoute
+  '/$region/account/verify-email': typeof RegionAccountVerifyEmailRoute
   '/$region/campaign/$slug': typeof RegionCampaignSlugRoute
   '/$region/collection/$slug': typeof RegionCollectionSlugRoute
   '/$region/collections/$slug': typeof RegionCollectionsSlugRoute
@@ -429,6 +500,8 @@ export interface FileRoutesByTo {
   '/$region/products/$slug': typeof RegionProductsSlugRoute
   '/account/orders/$code': typeof AccountOrdersCodeRoute
   '/account/orders': typeof AccountOrdersIndexRoute
+  '/$region/account/orders/$code': typeof RegionAccountOrdersCodeRoute
+  '/$region/account/orders': typeof RegionAccountOrdersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -438,6 +511,7 @@ export interface FileRoutesById {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -449,15 +523,17 @@ export interface FileRoutesById {
   '/verify': typeof VerifyRoute
   '/verify-pending': typeof VerifyPendingRoute
   '/wishlist': typeof WishlistRoute
-  '/$region/account': typeof RegionAccountRoute
+  '/$region/account': typeof RegionAccountRouteWithChildren
   '/$region/cart': typeof RegionCartRoute
   '/$region/checkout': typeof RegionCheckoutRoute
   '/$region/forgot-password': typeof RegionForgotPasswordRoute
+  '/$region/privacy-policy': typeof RegionPrivacyPolicyRoute
   '/$region/register': typeof RegionRegisterRoute
   '/$region/reset-password': typeof RegionResetPasswordRoute
   '/$region/search': typeof RegionSearchRoute
   '/$region/shop': typeof RegionShopRoute
   '/$region/sign-in': typeof RegionSignInRoute
+  '/$region/terms-of-service': typeof RegionTermsOfServiceRoute
   '/$region/track-order': typeof RegionTrackOrderRoute
   '/$region/verify': typeof RegionVerifyRoute
   '/$region/verify-pending': typeof RegionVerifyPendingRoute
@@ -475,6 +551,10 @@ export interface FileRoutesById {
   '/product/$slug': typeof ProductSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/$region/': typeof RegionIndexRoute
+  '/$region/account/addresses': typeof RegionAccountAddressesRoute
+  '/$region/account/orders': typeof RegionAccountOrdersRouteWithChildren
+  '/$region/account/profile': typeof RegionAccountProfileRoute
+  '/$region/account/verify-email': typeof RegionAccountVerifyEmailRoute
   '/$region/campaign/$slug': typeof RegionCampaignSlugRoute
   '/$region/collection/$slug': typeof RegionCollectionSlugRoute
   '/$region/collections/$slug': typeof RegionCollectionsSlugRoute
@@ -484,6 +564,8 @@ export interface FileRoutesById {
   '/$region/products/$slug': typeof RegionProductsSlugRoute
   '/account/orders/$code': typeof AccountOrdersCodeRoute
   '/account/orders/': typeof AccountOrdersIndexRoute
+  '/$region/account/orders/$code': typeof RegionAccountOrdersCodeRoute
+  '/$region/account/orders/': typeof RegionAccountOrdersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -494,6 +576,7 @@ export interface FileRouteTypes {
     | '/cart'
     | '/checkout'
     | '/forgot-password'
+    | '/privacy-policy'
     | '/register'
     | '/reset-password'
     | '/robots.txt'
@@ -509,11 +592,13 @@ export interface FileRouteTypes {
     | '/$region/cart'
     | '/$region/checkout'
     | '/$region/forgot-password'
+    | '/$region/privacy-policy'
     | '/$region/register'
     | '/$region/reset-password'
     | '/$region/search'
     | '/$region/shop'
     | '/$region/sign-in'
+    | '/$region/terms-of-service'
     | '/$region/track-order'
     | '/$region/verify'
     | '/$region/verify-pending'
@@ -531,6 +616,10 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/products/$slug'
     | '/$region/'
+    | '/$region/account/addresses'
+    | '/$region/account/orders'
+    | '/$region/account/profile'
+    | '/$region/account/verify-email'
     | '/$region/campaign/$slug'
     | '/$region/collection/$slug'
     | '/$region/collections/$slug'
@@ -540,6 +629,8 @@ export interface FileRouteTypes {
     | '/$region/products/$slug'
     | '/account/orders/$code'
     | '/account/orders/'
+    | '/$region/account/orders/$code'
+    | '/$region/account/orders/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -547,6 +638,7 @@ export interface FileRouteTypes {
     | '/cart'
     | '/checkout'
     | '/forgot-password'
+    | '/privacy-policy'
     | '/register'
     | '/reset-password'
     | '/robots.txt'
@@ -562,11 +654,13 @@ export interface FileRouteTypes {
     | '/$region/cart'
     | '/$region/checkout'
     | '/$region/forgot-password'
+    | '/$region/privacy-policy'
     | '/$region/register'
     | '/$region/reset-password'
     | '/$region/search'
     | '/$region/shop'
     | '/$region/sign-in'
+    | '/$region/terms-of-service'
     | '/$region/track-order'
     | '/$region/verify'
     | '/$region/verify-pending'
@@ -583,6 +677,9 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/products/$slug'
     | '/$region'
+    | '/$region/account/addresses'
+    | '/$region/account/profile'
+    | '/$region/account/verify-email'
     | '/$region/campaign/$slug'
     | '/$region/collection/$slug'
     | '/$region/collections/$slug'
@@ -592,6 +689,8 @@ export interface FileRouteTypes {
     | '/$region/products/$slug'
     | '/account/orders/$code'
     | '/account/orders'
+    | '/$region/account/orders/$code'
+    | '/$region/account/orders'
   id:
     | '__root__'
     | '/'
@@ -600,6 +699,7 @@ export interface FileRouteTypes {
     | '/cart'
     | '/checkout'
     | '/forgot-password'
+    | '/privacy-policy'
     | '/register'
     | '/reset-password'
     | '/robots.txt'
@@ -615,11 +715,13 @@ export interface FileRouteTypes {
     | '/$region/cart'
     | '/$region/checkout'
     | '/$region/forgot-password'
+    | '/$region/privacy-policy'
     | '/$region/register'
     | '/$region/reset-password'
     | '/$region/search'
     | '/$region/shop'
     | '/$region/sign-in'
+    | '/$region/terms-of-service'
     | '/$region/track-order'
     | '/$region/verify'
     | '/$region/verify-pending'
@@ -637,6 +739,10 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/products/$slug'
     | '/$region/'
+    | '/$region/account/addresses'
+    | '/$region/account/orders'
+    | '/$region/account/profile'
+    | '/$region/account/verify-email'
     | '/$region/campaign/$slug'
     | '/$region/collection/$slug'
     | '/$region/collections/$slug'
@@ -646,6 +752,8 @@ export interface FileRouteTypes {
     | '/$region/products/$slug'
     | '/account/orders/$code'
     | '/account/orders/'
+    | '/$region/account/orders/$code'
+    | '/$region/account/orders/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -655,6 +763,7 @@ export interface RootRouteChildren {
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
@@ -718,6 +827,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy-policy': {
+      id: '/privacy-policy'
+      path: '/privacy-policy'
+      fullPath: '/privacy-policy'
+      preLoaderRoute: typeof PrivacyPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -832,6 +948,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegionForgotPasswordRouteImport
       parentRoute: typeof RegionRoute
     }
+    '/$region/privacy-policy': {
+      id: '/$region/privacy-policy'
+      path: '/privacy-policy'
+      fullPath: '/$region/privacy-policy'
+      preLoaderRoute: typeof RegionPrivacyPolicyRouteImport
+      parentRoute: typeof RegionRoute
+    }
     '/$region/register': {
       id: '/$region/register'
       path: '/register'
@@ -865,6 +988,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-in'
       fullPath: '/$region/sign-in'
       preLoaderRoute: typeof RegionSignInRouteImport
+      parentRoute: typeof RegionRoute
+    }
+    '/$region/terms-of-service': {
+      id: '/$region/terms-of-service'
+      path: '/terms-of-service'
+      fullPath: '/$region/terms-of-service'
+      preLoaderRoute: typeof RegionTermsOfServiceRouteImport
       parentRoute: typeof RegionRoute
     }
     '/$region/track-order': {
@@ -979,6 +1109,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$region/account/addresses': {
+      id: '/$region/account/addresses'
+      path: '/addresses'
+      fullPath: '/$region/account/addresses'
+      preLoaderRoute: typeof RegionAccountAddressesRouteImport
+      parentRoute: typeof RegionAccountRoute
+    }
+    '/$region/account/orders': {
+      id: '/$region/account/orders'
+      path: '/orders'
+      fullPath: '/$region/account/orders'
+      preLoaderRoute: typeof RegionAccountOrdersRouteImport
+      parentRoute: typeof RegionAccountRoute
+    }
+    '/$region/account/profile': {
+      id: '/$region/account/profile'
+      path: '/profile'
+      fullPath: '/$region/account/profile'
+      preLoaderRoute: typeof RegionAccountProfileRouteImport
+      parentRoute: typeof RegionAccountRoute
+    }
+    '/$region/account/verify-email': {
+      id: '/$region/account/verify-email'
+      path: '/verify-email'
+      fullPath: '/$region/account/verify-email'
+      preLoaderRoute: typeof RegionAccountVerifyEmailRouteImport
+      parentRoute: typeof RegionAccountRoute
+    }
     '/$region/campaign/$slug': {
       id: '/$region/campaign/$slug'
       path: '/campaign/$slug'
@@ -1042,19 +1200,66 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountOrdersCodeRouteImport
       parentRoute: typeof AccountOrdersRoute
     }
+    '/$region/account/orders/': {
+      id: '/$region/account/orders/'
+      path: '/'
+      fullPath: '/$region/account/orders/'
+      preLoaderRoute: typeof RegionAccountOrdersIndexRouteImport
+      parentRoute: typeof RegionAccountOrdersRoute
+    }
+    '/$region/account/orders/$code': {
+      id: '/$region/account/orders/$code'
+      path: '/$code'
+      fullPath: '/$region/account/orders/$code'
+      preLoaderRoute: typeof RegionAccountOrdersCodeRouteImport
+      parentRoute: typeof RegionAccountOrdersRoute
+    }
   }
 }
 
+interface RegionAccountOrdersRouteChildren {
+  RegionAccountOrdersCodeRoute: typeof RegionAccountOrdersCodeRoute
+  RegionAccountOrdersIndexRoute: typeof RegionAccountOrdersIndexRoute
+}
+
+const RegionAccountOrdersRouteChildren: RegionAccountOrdersRouteChildren = {
+  RegionAccountOrdersCodeRoute: RegionAccountOrdersCodeRoute,
+  RegionAccountOrdersIndexRoute: RegionAccountOrdersIndexRoute,
+}
+
+const RegionAccountOrdersRouteWithChildren =
+  RegionAccountOrdersRoute._addFileChildren(RegionAccountOrdersRouteChildren)
+
+interface RegionAccountRouteChildren {
+  RegionAccountAddressesRoute: typeof RegionAccountAddressesRoute
+  RegionAccountOrdersRoute: typeof RegionAccountOrdersRouteWithChildren
+  RegionAccountProfileRoute: typeof RegionAccountProfileRoute
+  RegionAccountVerifyEmailRoute: typeof RegionAccountVerifyEmailRoute
+}
+
+const RegionAccountRouteChildren: RegionAccountRouteChildren = {
+  RegionAccountAddressesRoute: RegionAccountAddressesRoute,
+  RegionAccountOrdersRoute: RegionAccountOrdersRouteWithChildren,
+  RegionAccountProfileRoute: RegionAccountProfileRoute,
+  RegionAccountVerifyEmailRoute: RegionAccountVerifyEmailRoute,
+}
+
+const RegionAccountRouteWithChildren = RegionAccountRoute._addFileChildren(
+  RegionAccountRouteChildren,
+)
+
 interface RegionRouteChildren {
-  RegionAccountRoute: typeof RegionAccountRoute
+  RegionAccountRoute: typeof RegionAccountRouteWithChildren
   RegionCartRoute: typeof RegionCartRoute
   RegionCheckoutRoute: typeof RegionCheckoutRoute
   RegionForgotPasswordRoute: typeof RegionForgotPasswordRoute
+  RegionPrivacyPolicyRoute: typeof RegionPrivacyPolicyRoute
   RegionRegisterRoute: typeof RegionRegisterRoute
   RegionResetPasswordRoute: typeof RegionResetPasswordRoute
   RegionSearchRoute: typeof RegionSearchRoute
   RegionShopRoute: typeof RegionShopRoute
   RegionSignInRoute: typeof RegionSignInRoute
+  RegionTermsOfServiceRoute: typeof RegionTermsOfServiceRoute
   RegionTrackOrderRoute: typeof RegionTrackOrderRoute
   RegionVerifyRoute: typeof RegionVerifyRoute
   RegionVerifyPendingRoute: typeof RegionVerifyPendingRoute
@@ -1070,15 +1275,17 @@ interface RegionRouteChildren {
 }
 
 const RegionRouteChildren: RegionRouteChildren = {
-  RegionAccountRoute: RegionAccountRoute,
+  RegionAccountRoute: RegionAccountRouteWithChildren,
   RegionCartRoute: RegionCartRoute,
   RegionCheckoutRoute: RegionCheckoutRoute,
   RegionForgotPasswordRoute: RegionForgotPasswordRoute,
+  RegionPrivacyPolicyRoute: RegionPrivacyPolicyRoute,
   RegionRegisterRoute: RegionRegisterRoute,
   RegionResetPasswordRoute: RegionResetPasswordRoute,
   RegionSearchRoute: RegionSearchRoute,
   RegionShopRoute: RegionShopRoute,
   RegionSignInRoute: RegionSignInRoute,
+  RegionTermsOfServiceRoute: RegionTermsOfServiceRoute,
   RegionTrackOrderRoute: RegionTrackOrderRoute,
   RegionVerifyRoute: RegionVerifyRoute,
   RegionVerifyPendingRoute: RegionVerifyPendingRoute,
@@ -1134,6 +1341,7 @@ const rootRouteChildren: RootRouteChildren = {
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  PrivacyPolicyRoute: PrivacyPolicyRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,

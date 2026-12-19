@@ -99,7 +99,7 @@ extend type Mutation {
 
 | Domain | Plugin Package | Core Responsibility |
 |---|---|---|
-| **Market (Customer Destination)** | `@suisuto/vendure-multi-market-plugin` | Customer's buying channel (`/`, `/in/`, `/bd/`), pricing currency, language, and local payment gateway. |
+| **Market (Customer Destination)** | `@suisuto/vendure-multisite-plugin` | Customer's buying channel (`/`, `/in/`, `/bd/`), pricing currency, language, and local payment gateway. |
 | **Hub (Supply Provenance)** | `@suisuto/vendure-multi-hub-plugin` | Physical warehouse / workshop location (`BD_HUB`, `IN_HUB`), stock allocation, split shipping, and discrete fulfillment legs. |
 
 > **Market-Switching Cart Behavior**:  

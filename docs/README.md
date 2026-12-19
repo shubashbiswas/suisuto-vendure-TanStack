@@ -23,7 +23,7 @@ Welcome to the complete architectural and operational documentation suite for th
 
 ## Domain Plugin Packages (`apps/packages/`)
 
-- **`@suisuto/vendure-multi-market-plugin`** (`apps/packages/multi-market`): Regional market routing, edge Geo-IP detection, channel isolation, currency management.
+- **`@suisuto/vendure-multisite-plugin`** (`apps/packages/multisite`): Regional market routing, hybrid GeoIP (MaxMind MMDB + IP-API fallback), channel isolation, currency management.
 - **`@suisuto/vendure-multi-hub-plugin`** (`apps/packages/multi-hub`): Dual-hub stock allocation, split-shipping calculation, and multi-fulfillment generation.
 
 ## Quick Architecture Diagram

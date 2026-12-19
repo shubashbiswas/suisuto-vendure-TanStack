@@ -50,8 +50,13 @@ export function QuickViewDialog({
 				if (cancelled || !res?.data) return;
 				setData(res.data);
 				const initial: Record<string, string> = {};
-				const firstVariant = res.data.productForDisplay.variants[0];
-				for (const opt of firstVariant?.options ?? []) {
+				const variants = res.data.productForDisplay.variants;
+				const baseVariant = variants.reduce(
+					(lowest, current) =>
+						current.priceWithTax < lowest.priceWithTax ? current : lowest,
+					variants[0],
+				);
+				for (const opt of baseVariant?.options ?? []) {
 					initial[opt.groupId] = opt.id;
 				}
 				setSelectedOptions(initial);
@@ -211,7 +216,18 @@ export function QuickViewDialog({
 								</Button>
 
 								<Link
-									href={`/products/${product.slug}`}
+									href={(() => {
+										const params = new URLSearchParams();
+										for (const group of product.optionGroups) {
+											const optId = selectedOptions[group.id];
+											const opt = group.options.find((o) => o.id === optId);
+											if (opt) {
+												params.set(group.code, opt.code);
+											}
+										}
+										const qs = params.toString();
+										return qs ? `/products/${product.slug}?${qs}` : `/products/${product.slug}`;
+									})()}
 									onClick={() => onOpenChange(false)}
 									className="flex items-center justify-center gap-2 w-full py-2 text-xs font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
 								>

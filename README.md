@@ -55,7 +55,7 @@
 vendure/
 ├── apps/
 │   ├── packages/             # Modular Vendure domain plugins
-│   │   ├── multi-market/     # Market routing, GeoIP & regional channels (@suisuto/vendure-multi-market-plugin)
+│   │   ├── multisite/        # Market routing, hybrid GeoIP & regional channels (@suisuto/vendure-multisite-plugin)
 │   │   └── multi-hub/        # Dual-hub inventory allocation & split-shipping (@suisuto/vendure-multi-hub-plugin)
 │   ├── server/               # Vendure backend (NestJS, TypeORM, PostgreSQL, GraphQL APIs)
 │   │   ├── src/
@@ -183,7 +183,7 @@ The complete architectural specifications, integration details, and SOPs are mai
 
 ```bash
 # Domain plugin unit tests
-pnpm run test:multi-market     # Multi-market routing & Geo-IP tests (36 tests)
+pnpm run test:multisite        # Multisite routing & hybrid GeoIP tests
 pnpm run test:multi-hub        # Multi-hub allocation & split-shipping tests (17 tests)
 
 # Type check storefront

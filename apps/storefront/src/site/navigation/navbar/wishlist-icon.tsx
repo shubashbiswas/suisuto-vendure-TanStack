@@ -9,7 +9,7 @@ export function WishlistIcon() {
 	return (
 		<Link
 			href="/wishlist"
-			className="relative h-9 px-2 flex items-center justify-center text-foreground hover:bg-secondary/50 border border-transparent hover:border-border/60 transition-all group"
+			className="relative h-9 w-9 shrink-0 flex items-center justify-center text-foreground hover:bg-secondary/50 border border-transparent hover:border-border/60 transition-all group"
 			aria-label={`Private Wishlist (${totalCount} pieces saved)`}
 			title="Private Atelier Wishlist"
 		>

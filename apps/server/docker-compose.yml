@@ -20,7 +20,7 @@ services:
     environment:
       POSTGRES_DB: vendure
       POSTGRES_USER: vendure
-      POSTGRES_PASSWORD: MgZWQJAxFweYye-u-M1YOw
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     labels:
       - "io.vendure.create.name=suisuto-vendure"
 

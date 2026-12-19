@@ -44,12 +44,12 @@ export function BdHeader({
 			{/* Middle Header: Search, Logo, User / Wishlist / Cart */}
 			<header
 				className={cn(
-					"sticky top-0 left-0 right-0 z-50 transition-transform duration-300 ease-in-out will-change-transform",
+					"sticky -top-px inset-x-0 z-50 w-full transition-transform duration-300 ease-in-out",
 					isVisible ? "translate-y-0" : "-translate-y-full",
 					isScrolled ? "shadow-md" : "shadow-xs"
 				)}
 			>
-				<div className="bg-background/95 backdrop-blur-xl border-b border-border/50">
+				<div className="bg-background/95 backdrop-blur-xl border-b border-border/50 pt-px">
 					<div className="container mx-auto px-3 sm:px-5 lg:px-6">
 						<div className="flex items-center justify-between h-16 sm:h-20 gap-4">
 							{/* Left: Mobile Nav & Desktop Search */}
@@ -90,7 +90,7 @@ export function BdHeader({
 							</div>
 
 							{/* Right: Account, Wishlist & Cart */}
-							<div className="flex-1 flex items-center justify-end gap-2 sm:gap-3">
+							<div className="flex-1 flex items-center justify-end gap-1.5 sm:gap-2">
 								<div className="hidden sm:flex">
 									{personalized ? (
 										<Await promise={personalized} fallback={<NavbarUserSkeleton />}>

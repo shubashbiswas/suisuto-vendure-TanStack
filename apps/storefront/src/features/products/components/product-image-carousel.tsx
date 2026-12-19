@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Image from '@/components/storefront-image';
 import { ChevronLeft, ChevronRight, Maximize2, Play, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -24,9 +25,46 @@ export function ProductImageCarousel({ images, runwayVideoUrl }: ProductImageCar
     const [lightboxOpen, setLightboxOpen] = useState(false);
     const [isZoomed, setIsZoomed] = useState(false);
     const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
+    const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+    const didSwipeRef = useRef(false);
+    const SWIPE_THRESHOLD = 40;
+
+    const handleTouchStart = (e: React.TouchEvent) => {
+        if (e.touches.length !== 1) return;
+        touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        didSwipeRef.current = false;
+    };
+
+    const handleTouchEnd = (e: React.TouchEvent, disableWhenZoomed = false) => {
+        if (!touchStartRef.current || images.length <= 1) {
+            touchStartRef.current = null;
+            return;
+        }
+        if (disableWhenZoomed && isZoomed) {
+            touchStartRef.current = null;
+            return;
+        }
+        const touch = e.changedTouches[0];
+        const dx = touch.clientX - touchStartRef.current.x;
+        const dy = touch.clientY - touchStartRef.current.y;
+        touchStartRef.current = null;
+
+        // Only trigger slide change on a predominantly horizontal swipe
+        if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            didSwipeRef.current = true;
+            if (dx < 0) {
+                goToNext();
+            } else {
+                goToPrevious();
+            }
+        }
+    };
 
     useEffect(() => {
         if (!lightboxOpen) return;
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 setLightboxOpen(false);
@@ -38,7 +76,10 @@ export function ProductImageCarousel({ images, runwayVideoUrl }: ProductImageCar
             }
         };
         window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            window.removeEventListener('keydown', onKey);
+        };
     }, [lightboxOpen, images.length]);
 
     if (!images || images.length === 0) {
@@ -74,12 +115,18 @@ export function ProductImageCarousel({ images, runwayVideoUrl }: ProductImageCar
                 ) : (
                     <button
                         type="button"
+                        onTouchStart={handleTouchStart}
+                        onTouchEnd={(e) => handleTouchEnd(e)}
                         onClick={() => {
+                            if (didSwipeRef.current) {
+                                didSwipeRef.current = false;
+                                return;
+                            }
                             setIsZoomed(false);
                             setLightboxOpen(true);
                         }}
                         aria-label="Open high-resolution zoom view"
-                        className="relative block w-full h-full cursor-zoom-in"
+                        className="relative block w-full h-full cursor-zoom-in touch-pan-y select-none"
                     >
                         <Image
                             src={productDetailImageUrl(images[currentIndex].preview, 1024)}
@@ -102,16 +149,18 @@ export function ProductImageCarousel({ images, runwayVideoUrl }: ProductImageCar
                         <Button
                             variant="ghost"
                             size="icon"
-                            className="absolute left-3 top-1/2 -translate-y-1/2 bg-background/80 hover:bg-background shadow-sm opacity-0 group-hover:opacity-100 transition-opacity rounded-full"
+                            className="absolute left-3 top-1/2 -translate-y-1/2 bg-background/80 hover:bg-background shadow-sm opacity-80 md:opacity-0 md:group-hover:opacity-100 transition-opacity rounded-full"
                             onClick={goToPrevious}
+                            aria-label="Previous image"
                         >
                             <ChevronLeft className="h-5 w-5" />
                         </Button>
                         <Button
                             variant="ghost"
                             size="icon"
-                            className="absolute right-3 top-1/2 -translate-y-1/2 bg-background/80 hover:bg-background shadow-sm opacity-0 group-hover:opacity-100 transition-opacity rounded-full"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 bg-background/80 hover:bg-background shadow-sm opacity-80 md:opacity-0 md:group-hover:opacity-100 transition-opacity rounded-full"
                             onClick={goToNext}
+                            aria-label="Next image"
                         >
                             <ChevronRight className="h-5 w-5" />
                         </Button>
@@ -172,14 +221,21 @@ export function ProductImageCarousel({ images, runwayVideoUrl }: ProductImageCar
                 </div>
             )}
 
-            {lightboxOpen && (
+            {lightboxOpen && typeof document !== 'undefined' && createPortal(
                 <div
                     role="dialog"
                     aria-modal="true"
                     aria-label="High-resolution weave inspection"
-                    className="fixed inset-0 z-50 bg-black/95 text-white flex flex-col justify-between p-4 sm:p-6"
+                    onClick={() => {
+                        setLightboxOpen(false);
+                        setIsZoomed(false);
+                    }}
+                    className="fixed inset-0 z-[100] bg-black text-white flex flex-col justify-between p-2 sm:p-4"
                 >
-                    <div className="flex items-center justify-between">
+                    <div
+                        className="flex items-center justify-between relative z-10"
+                        onClick={(e) => e.stopPropagation()}
+                    >
                         <span className="text-xs font-mono uppercase tracking-[0.25em] text-white/75">
                             {currentIndex + 1} / {images.length} · Click image to {isZoomed ? 'reset' : 'inspect weave'}
                         </span>
@@ -210,22 +266,31 @@ export function ProductImageCarousel({ images, runwayVideoUrl }: ProductImageCar
                         </div>
                     </div>
 
-                    <div className="relative flex-1 flex items-center justify-center overflow-hidden my-4">
+                    <div className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden my-2">
                         <div
-                            onClick={() => setIsZoomed((z) => !z)}
-                            onMouseMove={(e) => {
-                                if (!isZoomed) return;
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                setZoomOrigin({
-                                    x: ((e.clientX - rect.left) / rect.width) * 100,
-                                    y: ((e.clientY - rect.top) / rect.height) * 100,
-                                });
-                            }}
-                            className={`relative max-h-[82vh] max-w-[90vw] aspect-[3/4] overflow-hidden ${isZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
+                            className="relative w-full h-full flex items-center justify-center overflow-hidden touch-pan-y select-none"
+                            onTouchStart={handleTouchStart}
+                            onTouchEnd={(e) => handleTouchEnd(e, true)}
                         >
                             <img
                                 src={productDetailImageUrl(images[currentIndex].preview, 1920)}
                                 alt={`High resolution view ${currentIndex + 1}`}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (didSwipeRef.current) {
+                                        didSwipeRef.current = false;
+                                        return;
+                                    }
+                                    setIsZoomed((z) => !z);
+                                }}
+                                onMouseMove={(e) => {
+                                    if (!isZoomed) return;
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    setZoomOrigin({
+                                        x: ((e.clientX - rect.left) / rect.width) * 100,
+                                        y: ((e.clientY - rect.top) / rect.height) * 100,
+                                    });
+                                }}
                                 style={
                                     isZoomed
                                         ? {
@@ -234,7 +299,7 @@ export function ProductImageCarousel({ images, runwayVideoUrl }: ProductImageCar
                                           }
                                         : undefined
                                 }
-                                className="w-full h-full object-contain transition-transform duration-200"
+                                className={`max-h-full max-w-full w-auto h-auto object-contain transition-transform duration-200 ${isZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
                             />
                         </div>
 
@@ -244,8 +309,11 @@ export function ProductImageCarousel({ images, runwayVideoUrl }: ProductImageCar
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    onClick={goToPrevious}
-                                    className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/80 text-white rounded-full"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        goToPrevious();
+                                    }}
+                                    className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 bg-black/70 hover:bg-black/90 text-white rounded-full"
                                     aria-label="Previous image"
                                 >
                                     <ChevronLeft className="size-6" />
@@ -254,8 +322,11 @@ export function ProductImageCarousel({ images, runwayVideoUrl }: ProductImageCar
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    onClick={goToNext}
-                                    className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/80 text-white rounded-full"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        goToNext();
+                                    }}
+                                    className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 bg-black/70 hover:bg-black/90 text-white rounded-full"
                                     aria-label="Next image"
                                 >
                                     <ChevronRight className="size-6" />
@@ -263,7 +334,8 @@ export function ProductImageCarousel({ images, runwayVideoUrl }: ProductImageCar
                             </>
                         )}
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
         </div>
     );

@@ -6,7 +6,7 @@ import { m } from "@/paraglide/messages.js";
 import { getCartRouteData } from "@/features/cart/cart.functions";
 
 export const Route = createFileRoute("/$region/cart")({
-	loader: () => getCartRouteData(),
+	loader: ({ params }) => getCartRouteData({ data: { region: params.region } }),
 	head: ({ params }) =>
 		storefrontHead({
 			title: m.Cart_title(),

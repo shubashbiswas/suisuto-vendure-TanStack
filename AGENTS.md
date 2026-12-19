@@ -8,8 +8,7 @@ This document is the primary operational and architectural guide for developers 
 
 - **Vendure Backend**: [`apps/server`](file:///c:/laragon/www/vendure/apps/server) (NestJS, TypeORM, PostgreSQL, GraphQL APIs).
 - **Domain Plugin Packages**: [`apps/packages/`](file:///c:/laragon/www/vendure/apps/packages)
-  - [`geoip`](file:///c:/laragon/www/vendure/apps/packages/geoip) (`@suisuto/vendure-geoip-plugin`): Hybrid MaxMind MMDB + remote IP-API fallback, proxy header enrichment.
-  - [`multi-market`](file:///c:/laragon/www/vendure/apps/packages/multi-market) (`@suisuto/vendure-multi-market-plugin`): Regional market routing, detection, geo-IP, merchandising.
+  - [`multisite`](file:///c:/laragon/www/vendure/apps/packages/multisite) (`@suisuto/vendure-multisite-plugin`): Regional market routing, detection, hybrid GeoIP (MaxMind MMDB + remote IP-API fallback, proxy header enrichment), and merchandising.
   - [`multi-hub`](file:///c:/laragon/www/vendure/apps/packages/multi-hub) (`@suisuto/vendure-multi-hub-plugin`): Dual-hub inventory allocation, physical stock locations, split-hub shipping.
 - **TanStack Start Storefront**: [`apps/storefront`](file:///c:/laragon/www/vendure/apps/storefront) (React 19, TanStack Router, Vite, Nitro on `:3001`).
 - **Documentation Suite**: [`docs/`](file:///c:/laragon/www/vendure/docs) (Complete architecture specifications, SOPs, and runbooks).
@@ -18,8 +17,7 @@ This document is the primary operational and architectural guide for developers 
 - **Start only TanStack storefront**: `pnpm run dev:storefront`.
 - **Run with Docker (Local Testing)**: `docker compose -f docker-compose.local.yml up --build`
 - **Run with Docker (Production)**: `docker compose -f docker-compose.prod.yml up -d`
-- **Test geoip plugin**: `pnpm run test:geoip` (or `pnpm --filter @suisuto/vendure-geoip-plugin test`).
-- **Test multi-market plugin**: `pnpm run test:multi-market` (or `pnpm --filter @suisuto/vendure-multi-market-plugin test`).
+- **Test multisite plugin (includes GeoIP tests)**: `pnpm run test:multisite` (or `pnpm --filter @suisuto/vendure-multisite-plugin test`).
 - **Test multi-hub plugin**: `pnpm run test:multi-hub` (or `pnpm --filter @suisuto/vendure-multi-hub-plugin test`).
 
 ---
@@ -45,7 +43,7 @@ This document is the primary operational and architectural guide for developers 
 
 - **Plugin Architecture**: Implement domain logic as modular Vendure plugin packages inside `apps/packages/`. Keep plugin-specific `customFields`, `settingsStoreFields`, and strategies self-contained inside each plugin's `configuration` callback rather than `apps/server/src/vendure-config.ts`.
 - **Plugin Configuration (No `process.env` in Plugins)**: Never read `process.env` directly inside plugin packages. Read environment variables in `apps/server/src/vendure-config.ts` and pass them through `Plugin.init(...)` options and DI option tokens.
-- **Market Routing & Allocation**: GeoIP (`@suisuto/vendure-geoip-plugin`), Multi-Market (`@suisuto/vendure-multi-market-plugin`), and Multi-Hub (`@suisuto/vendure-multi-hub-plugin`) manage GeoIP detection, channel routing, stock locations, and split fulfillment.
+- **Market Routing & Allocation**: Multisite (`@suisuto/vendure-multisite-plugin`) and Multi-Hub (`@suisuto/vendure-multi-hub-plugin`) manage hybrid GeoIP detection, channel routing, stock locations, and split fulfillment.
 - **Database Migrations**:
   - Never set `dbConnectionOptions.synchronize: true` in production environments.
   - Generate and run TypeORM migrations using `npx vendure migrate -r`.
@@ -138,7 +136,7 @@ Always run these verification commands before declaring work complete:
 
 ## 6. Token-Efficient Verification & Search Hygiene
 
-- During iteration, run **`pnpm run verify:quick`** (builds workspace plugin packages, runs `test:geoip`, `test:multi-hub`, `test:multi-market`, and `storefront` typecheck cleanly with suppressed ANSI spinners).
+- During iteration, run **`pnpm run verify:quick`** (builds workspace plugin packages, runs `test:multi-hub`, `test:multisite` including GeoIP tests, and `storefront` typecheck cleanly with suppressed ANSI spinners).
 - Before final handoff, run **`pnpm run verify:full`** to execute all 4 checks above plus `storefront build`, `server build`, and `vendure migrate -r` with concise summary output instead of verbose build progress bars.
 - When searching with `grep`, always exclude generated and cached outputs (`--exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.output --exclude-dir=.tanstack --exclude='graphql-env.d.ts' --exclude='routeTree.gen.ts' --exclude='pnpm-lock.yaml'`).
 - Set `CI=true` or use `--progress=plain` / `--quiet` when running Docker/Compose builds from agent shells.

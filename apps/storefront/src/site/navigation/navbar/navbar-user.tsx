@@ -21,7 +21,7 @@ export function NavbarUser({ firstName }: { firstName: string | null }) {
 			<Button
 				variant="ghost"
 				size="icon"
-				className="size-9 text-foreground hover:bg-secondary/50 rounded-none border border-transparent hover:border-border/60 transition-all group"
+				className="size-9 shrink-0 text-foreground hover:bg-secondary/50 rounded-none border border-transparent hover:border-border/60 transition-all group"
 				render={<LoginButton isLoggedIn={false} />}
 				aria-label="Client Sign In"
 				title="Client Sign In"

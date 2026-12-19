@@ -8,16 +8,14 @@ const mode = (process.argv[2] || 'quick').toLowerCase();
 const STEPS = {
   quick: [
     { name: 'build:packages', cmd: 'pnpm run build:packages' },
-    { name: 'test:geoip', cmd: 'pnpm run test:geoip' },
     { name: 'test:multi-hub', cmd: 'pnpm run test:multi-hub' },
-    { name: 'test:multi-market', cmd: 'pnpm run test:multi-market' },
+    { name: 'test:multisite', cmd: 'pnpm run test:multisite' },
     { name: 'storefront:check-types', cmd: 'pnpm --filter storefront check-types' },
   ],
   full: [
     { name: 'build:packages', cmd: 'pnpm run build:packages' },
-    { name: 'test:geoip', cmd: 'pnpm run test:geoip' },
     { name: 'test:multi-hub', cmd: 'pnpm run test:multi-hub' },
-    { name: 'test:multi-market', cmd: 'pnpm run test:multi-market' },
+    { name: 'test:multisite', cmd: 'pnpm run test:multisite' },
     { name: 'storefront:check-types', cmd: 'pnpm --filter storefront check-types' },
     { name: 'storefront:build', cmd: 'pnpm --filter storefront build' },
     { name: 'server:build', cmd: 'pnpm --filter server build' },

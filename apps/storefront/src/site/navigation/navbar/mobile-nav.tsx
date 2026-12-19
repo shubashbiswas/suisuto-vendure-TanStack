@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link, useRouter } from "@/platform/tanstack/navigation";
 import {
 	Menu,
@@ -6,13 +6,14 @@ import {
 	User,
 	Package,
 	MapPin,
-	ArrowRight,
-	Sparkles,
+	ArrowUpRight,
+	SlidersHorizontal,
+	Compass,
+	ChevronRight,
+	Globe,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-const rowClassName = 'flex items-center gap-2.5 px-2 py-2 min-h-11 text-xs text-foreground/80 hover:text-foreground';
 import {
 	Sheet,
 	SheetTrigger,
@@ -24,6 +25,7 @@ import {
 import { useTranslations } from "@/platform/i18n/paraglide";
 import { LoginButton } from "@/site/navigation/navbar/login-button";
 import { MobilePreferences } from "@/site/navigation/navbar/mobile-preferences";
+import { cn } from "@/lib/utils";
 import type { getPersonalizedShellData } from "@/site/shell.functions";
 import type { MarketRegion, RegionConfig } from "@/platform/region/region.types";
 
@@ -42,29 +44,53 @@ interface MobileNavProps {
 	personalized?: Promise<Awaited<ReturnType<typeof getPersonalizedShellData>>>;
 }
 
+type DrawerTab = "explore" | "settings";
+
 export function MobileNav({
 	collections,
 	availableCurrencyCodes,
 	activeCurrencyCode,
-	activeRegion,
+	activeRegion = "global",
 	availableRegions,
 	personalized,
 }: MobileNavProps) {
 	const t = useTranslations("Navigation");
 	const [open, setOpen] = useState(false);
+	const [activeTab, setActiveTab] = useState<DrawerTab>("explore");
 	const [searchValue, setSearchValue] = useState("");
 	const [isLoggedIn, setIsLoggedIn] = useState(false);
+	const [customerName, setCustomerName] = useState<string | null>(null);
 	const router = useRouter();
 
 	useEffect(() => {
-		if (personalized) {
-			personalized.then((data) => {
+		if (!personalized) return;
+		personalized
+			.then((data) => {
 				if (data?.customerFirstName) {
 					setIsLoggedIn(true);
+					setCustomerName(data.customerFirstName);
 				}
-			}).catch(() => {});
-		}
+			})
+			.catch(() => {});
 	}, [personalized]);
+
+	const activeRegionMeta = useMemo(() => {
+		if (!availableRegions || availableRegions.length === 0) return null;
+		return (
+			availableRegions.find(
+				(r) => r.code === activeRegion || r.token === activeRegion,
+			) || availableRegions[0]
+		);
+	}, [availableRegions, activeRegion]);
+
+	const featuredCollection = collections[0];
+
+	const handleOpenChange = (nextOpen: boolean) => {
+		setOpen(nextOpen);
+		if (!nextOpen) {
+			setActiveTab("explore");
+		}
+	};
 
 	const handleSearch = (e: React.FormEvent) => {
 		e.preventDefault();
@@ -77,8 +103,21 @@ export function MobileNav({
 		setOpen(false);
 	};
 
+	const primaryLinks = [
+		{ num: "01", label: "Catalog & All Pieces", href: "/shop" },
+		{
+			num: "02",
+			label: "Signature Edit",
+			href: featuredCollection
+				? `/collections/${featuredCollection.slug}`
+				: "/shop",
+		},
+		{ num: "03", label: "Master Weavers", href: "/#artisan-heritage" },
+		{ num: "04", label: "Private Wishlist", href: "/wishlist" },
+	];
+
 	return (
-		<Sheet open={open} onOpenChange={setOpen}>
+		<Sheet open={open} onOpenChange={handleOpenChange}>
 			<SheetTrigger
 				render={
 					<Button
@@ -91,14 +130,16 @@ export function MobileNav({
 				<Menu className="size-5 stroke-[1.5]" />
 				<span className="sr-only">{t("openMenu")}</span>
 			</SheetTrigger>
+
 			<SheetContent
 				side="left"
-				className="w-[85vw] max-w-sm p-0 overflow-y-auto bg-background/98 backdrop-blur-2xl border-r border-border/50"
+				className="flex flex-col w-[88vw] max-w-sm p-0 bg-background/98 backdrop-blur-2xl border-r border-border/50"
 			>
-				<SheetHeader className="p-5 border-b border-border/40 text-left">
+				{/* Sticky Brand Header */}
+				<SheetHeader className="shrink-0 px-5 pt-5 pb-4 border-b border-border/40 text-left">
 					<SheetTitle className="sr-only">{t("menu")}</SheetTitle>
-					<div className="flex items-center gap-3 select-none">
-						<div className="relative size-9 shrink-0">
+					<div className="flex items-center gap-3 select-none pr-8">
+						<div className="relative size-8 shrink-0">
 							<img
 								src="/logos/logo-s-b.webp"
 								alt="Suisuto"
@@ -106,223 +147,231 @@ export function MobileNav({
 							/>
 						</div>
 						<div className="flex flex-col">
-							<span className="font-serif text-xl font-light tracking-[0.25em] text-foreground leading-tight">
+							<span className="font-serif text-lg font-light tracking-[0.28em] text-foreground leading-none">
 								SUISUTO
 							</span>
-							<span className="text-[7.5px] font-mono tracking-[0.4em] text-muted-foreground uppercase mt-0.5">
+							<span className="text-[7px] font-mono tracking-[0.42em] text-muted-foreground uppercase mt-1">
 								Atelier d'Artisan
 							</span>
 						</div>
 					</div>
-				</SheetHeader>
 
-				<div className="flex flex-col gap-6 p-5">
-					{/* Search */}
-					<form onSubmit={handleSearch} className="relative">
-						<Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground stroke-[1.75]" />
+					{/* Pinned Search */}
+					<form onSubmit={handleSearch} className="relative mt-4">
+						<Search className="absolute left-0 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground stroke-[1.6]" />
 						<Input
 							type="search"
-							placeholder="Search pieces, textiles..."
-							className="pl-9 pr-4 h-10 w-full rounded-none bg-secondary/40 border-border/60 text-xs font-sans placeholder:text-muted-foreground/60 focus:bg-background transition-all"
+							placeholder="Search garments, weaves, shades…"
+							className="pl-6 pr-2 h-9 w-full rounded-none border-0 border-b border-border/70 bg-transparent text-xs font-sans shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-0 focus-visible:border-foreground transition-colors"
 							value={searchValue}
 							onChange={(e) => setSearchValue(e.target.value)}
 						/>
 					</form>
 
-					{/* Primary High-Fashion Nav */}
-					<div className="space-y-1">
-						<p className="text-[9px] font-mono uppercase tracking-[0.3em] text-muted-foreground mb-2">
-							Navigation
-						</p>
-						<nav className="flex flex-col divide-y divide-border/30">
-							<SheetClose
-								render={
-									<Link
-										href="/shop"
-										className="flex items-center justify-between py-3 font-serif text-lg font-normal text-foreground hover:text-primary transition-colors group"
-									/>
-								}
-								nativeButton={false}
-								onClick={handleLinkClick}
-							>
-								<div className="flex items-center gap-3">
-									<span className="text-[10px] font-mono text-muted-foreground">01</span>
-									<span>Catalog & All Pieces</span>
-								</div>
-								<ArrowRight className="size-3.5 text-muted-foreground group-hover:translate-x-1 group-hover:text-primary transition-all" />
-							</SheetClose>
-
-							<SheetClose
-								render={
-									<Link
-										href="/collections/bridal-couture"
-										className="flex items-center justify-between py-3 font-serif text-lg font-normal text-foreground hover:text-primary transition-colors group"
-									/>
-								}
-								nativeButton={false}
-								onClick={handleLinkClick}
-							>
-								<div className="flex items-center gap-3">
-									<span className="text-[10px] font-mono text-muted-foreground">02</span>
-									<span>The Atelier Signature Edit</span>
-								</div>
-								<ArrowRight className="size-3.5 text-muted-foreground group-hover:translate-x-1 group-hover:text-primary transition-all" />
-							</SheetClose>
-
-							<SheetClose
-								render={
-									<Link
-										href="/#artisan-heritage"
-										className="flex items-center justify-between py-3 font-serif text-lg font-normal text-foreground hover:text-primary transition-colors group"
-									/>
-								}
-								nativeButton={false}
-								onClick={handleLinkClick}
-							>
-								<div className="flex items-center gap-3">
-									<span className="text-[10px] font-mono text-muted-foreground">03</span>
-									<span>Master Weavers & Provenance</span>
-								</div>
-								<ArrowRight className="size-3.5 text-muted-foreground group-hover:translate-x-1 group-hover:text-primary transition-all" />
-							</SheetClose>
-
-							<SheetClose
-								render={
-									<Link
-										href="/wishlist"
-										className="flex items-center justify-between py-3 font-serif text-lg font-normal text-foreground hover:text-primary transition-colors group"
-									/>
-								}
-								nativeButton={false}
-								onClick={handleLinkClick}
-							>
-								<div className="flex items-center gap-3">
-									<span className="text-[10px] font-mono text-muted-foreground">04</span>
-									<span>Private Atelier Wishlist</span>
-								</div>
-								<ArrowRight className="size-3.5 text-muted-foreground group-hover:translate-x-1 group-hover:text-primary transition-all" />
-							</SheetClose>
-						</nav>
+					{/* Mode Switcher */}
+					<div
+						className="mt-4 grid grid-cols-2 border border-border/50 p-0.5 bg-secondary/30"
+						role="tablist"
+						aria-label="Mobile menu sections"
+					>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={activeTab === "explore"}
+							onClick={() => setActiveTab("explore")}
+							className={cn(
+								"flex min-h-9 items-center justify-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.22em] transition-colors",
+								activeTab === "explore"
+									? "bg-foreground text-background"
+									: "text-muted-foreground hover:text-foreground",
+							)}
+						>
+							<Compass className="size-3 stroke-[1.6]" />
+							<span>Explore</span>
+						</button>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={activeTab === "settings"}
+							onClick={() => setActiveTab("settings")}
+							className={cn(
+								"flex min-h-9 items-center justify-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.22em] transition-colors",
+								activeTab === "settings"
+									? "bg-foreground text-background"
+									: "text-muted-foreground hover:text-foreground",
+							)}
+						>
+							<SlidersHorizontal className="size-3 stroke-[1.6]" />
+							<span>Preferences</span>
+						</button>
 					</div>
+				</SheetHeader>
 
-					{/* Collections */}
-					{collections.length > 0 && (
-						<div className="space-y-2">
-							<p className="text-[9px] font-mono uppercase tracking-[0.3em] text-muted-foreground">
-								Collections & Capsules
-							</p>
-							<div className="flex flex-col space-y-1">
-								{collections.map((collection) => (
+				{/* Scrollable Body */}
+				<div className="flex-1 overflow-y-auto px-5 py-5">
+					{activeTab === "explore" ? (
+						<div className="flex flex-col gap-6">
+							{/* Primary Editorial Links */}
+							<nav className="flex flex-col divide-y divide-border/35" aria-label="Primary navigation">
+								{primaryLinks.map((item) => (
 									<SheetClose
-										key={collection.slug}
+										key={item.num}
 										render={
 											<Link
-												href={`/collections/${collection.slug}`}
-												className="px-2 py-2 text-xs font-mono uppercase tracking-wider text-foreground/85 hover:text-primary hover:bg-secondary/40 transition-colors"
+												href={item.href}
+												className="group flex min-h-12 items-center justify-between py-2.5 text-foreground hover:text-primary transition-colors"
 											/>
 										}
 										nativeButton={false}
 										onClick={handleLinkClick}
 									>
-										{collection.name}
+										<span className="flex items-baseline gap-3.5">
+											<span className="text-[10px] font-mono tracking-[0.15em] text-muted-foreground">
+												{item.num}
+											</span>
+											<span className="font-serif text-[19px] font-light tracking-wide">
+												{item.label}
+											</span>
+										</span>
+										<ChevronRight className="size-4 stroke-[1.4] text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
 									</SheetClose>
 								))}
-							</div>
+							</nav>
+
+							{/* 2-Column Collections Capsule Grid */}
+							{collections.length > 0 && (
+								<section className="space-y-3">
+									<div className="flex items-center justify-between">
+										<p className="text-[9px] font-mono uppercase tracking-[0.3em] text-muted-foreground">
+											Collections
+										</p>
+										<SheetClose
+											render={
+												<Link
+													href="/shop"
+													className="text-[9px] font-mono uppercase tracking-[0.22em] text-foreground/75 hover:text-foreground underline underline-offset-4"
+												/>
+											}
+											nativeButton={false}
+											onClick={handleLinkClick}
+										>
+											View All
+										</SheetClose>
+									</div>
+									<div className="grid grid-cols-2 gap-1.5">
+										{collections.map((collection) => (
+											<SheetClose
+												key={collection.slug}
+												render={
+													<Link
+														href={`/collections/${collection.slug}`}
+														className="group flex min-h-11 items-center justify-between gap-2 border border-border/50 bg-secondary/20 px-3 py-2.5 text-left transition-colors hover:border-foreground/50 hover:bg-secondary/50"
+													/>
+												}
+												nativeButton={false}
+												onClick={handleLinkClick}
+											>
+												<span className="text-[10px] font-mono uppercase tracking-[0.14em] text-foreground/90 leading-snug line-clamp-2">
+													{collection.name}
+												</span>
+												<ArrowUpRight className="size-3 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground" />
+											</SheetClose>
+										))}
+									</div>
+								</section>
+							)}
+
+							{/* Account Concierge Strip */}
+							<section className="space-y-2.5 border-t border-border/40 pt-5">
+								<p className="text-[9px] font-mono uppercase tracking-[0.3em] text-muted-foreground">
+									Client Concierge
+								</p>
+								<div className="grid grid-cols-3 gap-1.5">
+									<SheetClose
+										render={
+											<Link
+												href="/account/profile"
+												className="flex min-h-14 flex-col items-center justify-center gap-1.5 border border-border/40 bg-background px-2 py-2.5 text-[9px] font-mono uppercase tracking-[0.18em] text-foreground/80 hover:bg-secondary/50 hover:text-foreground transition-colors"
+											/>
+										}
+										nativeButton={false}
+										onClick={handleLinkClick}
+									>
+										<User className="size-3.5 stroke-[1.5]" />
+										<span>{t("profile")}</span>
+									</SheetClose>
+									<SheetClose
+										render={
+											<Link
+												href="/account/orders"
+												className="flex min-h-14 flex-col items-center justify-center gap-1.5 border border-border/40 bg-background px-2 py-2.5 text-[9px] font-mono uppercase tracking-[0.18em] text-foreground/80 hover:bg-secondary/50 hover:text-foreground transition-colors"
+											/>
+										}
+										nativeButton={false}
+										onClick={handleLinkClick}
+									>
+										<Package className="size-3.5 stroke-[1.5]" />
+										<span>{t("orders")}</span>
+									</SheetClose>
+									<SheetClose
+										render={
+											<Link
+												href="/account/addresses"
+												className="flex min-h-14 flex-col items-center justify-center gap-1.5 border border-border/40 bg-background px-2 py-2.5 text-[9px] font-mono uppercase tracking-[0.18em] text-foreground/80 hover:bg-secondary/50 hover:text-foreground transition-colors"
+											/>
+										}
+										nativeButton={false}
+										onClick={handleLinkClick}
+									>
+										<MapPin className="size-3.5 stroke-[1.5]" />
+										<span>{t("addresses")}</span>
+									</SheetClose>
+								</div>
+							</section>
 						</div>
-					)}
-
-					{/* Mini Visual Campaign Card in Drawer */}
-					<div className="p-3 bg-secondary/30 border border-border/60 space-y-2">
-						<span className="text-[9px] font-mono uppercase tracking-[0.25em] text-amber-500 flex items-center gap-1">
-							<Sparkles className="size-3" />
-							<span>Autumn / Winter 2026</span>
-						</span>
-						<p className="font-serif text-sm font-light text-foreground">
-							Architectural handloom textiles commissioned directly from historic weaver clusters.
-						</p>
-						<SheetClose
-							render={
-								<Link
-									href="/collections/bridal-couture"
-									className="text-[10px] font-mono uppercase tracking-widest text-foreground hover:underline inline-flex items-center gap-1 pt-1"
-								/>
-							}
-							nativeButton={false}
-							onClick={handleLinkClick}
-						>
-							<span>Explore The Runway</span>
-							<ArrowRight className="size-3" />
-						</SheetClose>
-					</div>
-
-					{/* Client Account Links */}
-					<div className="space-y-2 border-t border-border/40 pt-4">
-						<p className="text-[9px] font-mono uppercase tracking-[0.3em] text-muted-foreground">
-							Client Concierge
-						</p>
-						<nav className="flex flex-col space-y-1">
-							<SheetClose
-								render={
-									<Link
-										href="/account/profile"
-										className={rowClassName}
-									/>
-								}
-								nativeButton={false}
-								onClick={handleLinkClick}
-							>
-								<User className="size-3.5 text-muted-foreground" />
-								<span>{t("profile")}</span>
-							</SheetClose>
-							<SheetClose
-								render={
-									<Link
-										href="/account/orders"
-										className={rowClassName}
-									/>
-								}
-								nativeButton={false}
-								onClick={handleLinkClick}
-							>
-								<Package className="size-3.5 text-muted-foreground" />
-								<span>{t("orders")}</span>
-							</SheetClose>
-							<SheetClose
-								render={
-									<Link
-										href="/account/addresses"
-										className={rowClassName}
-									/>
-								}
-								nativeButton={false}
-								onClick={handleLinkClick}
-							>
-								<MapPin className="size-3.5 text-muted-foreground" />
-								<span>{t("addresses")}</span>
-							</SheetClose>
-
-							<SheetClose
-								render={
-									<LoginButton
-										isLoggedIn={isLoggedIn}
-										className={rowClassName}
-									/>
-								}
-								nativeButton={false}
-								onClick={handleLinkClick}
-							/>
-						</nav>
-					</div>
-
-					{/* Market Preferences */}
-					<div className="border-t border-border/40 pt-4">
+					) : (
 						<MobilePreferences
 							availableCurrencyCodes={availableCurrencyCodes}
 							activeCurrencyCode={activeCurrencyCode}
 							activeRegion={activeRegion}
 							availableRegions={availableRegions}
 						/>
+					)}
+				</div>
+
+				{/* Sticky Bottom Utility Dock */}
+				<div className="shrink-0 border-t border-border/50 bg-background/95 px-5 py-3.5">
+					<div className="flex items-center justify-between gap-2">
+						<button
+							type="button"
+							onClick={() =>
+								setActiveTab(activeTab === "settings" ? "explore" : "settings")
+							}
+							className="flex min-h-10 items-center gap-2 border border-border/60 bg-secondary/30 px-3 text-[10px] font-mono uppercase tracking-[0.18em] text-foreground hover:bg-secondary/60 transition-colors"
+						>
+							<Globe className="size-3.5 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
+							<span>
+								{activeRegionMeta?.code?.toUpperCase() || activeRegion.toUpperCase()} ·{" "}
+								{activeCurrencyCode}
+							</span>
+						</button>
+
+						<SheetClose
+							render={
+								<LoginButton
+									isLoggedIn={isLoggedIn}
+									className="flex min-h-10 items-center justify-center gap-2 bg-foreground px-4 text-[10px] font-mono uppercase tracking-[0.2em] text-background hover:bg-foreground/90 transition-colors"
+								/>
+							}
+							nativeButton={true}
+							onClick={handleLinkClick}
+						/>
 					</div>
+					{customerName && (
+						<p className="mt-2 text-[10px] font-mono tracking-[0.15em] text-muted-foreground text-right">
+							Welcome, {customerName}
+						</p>
+					)}
 				</div>
 			</SheetContent>
 		</Sheet>

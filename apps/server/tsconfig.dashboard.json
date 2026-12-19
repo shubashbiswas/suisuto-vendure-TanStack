@@ -5,14 +5,11 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "paths": {
-      "@suisuto/vendure-geoip-plugin": [
-        "../packages/geoip/geoip.plugin.ts"
-      ],
       "@suisuto/vendure-multi-hub-plugin": [
         "../packages/multi-hub/multi-hub.plugin.ts"
       ],
-      "@suisuto/vendure-multi-market-plugin": [
-        "../packages/multi-market/multi-market.plugin.ts"
+      "@suisuto/vendure-multisite-plugin": [
+        "../packages/multisite/multisite.plugin.ts"
       ],
       "@/gql": [
         "./src/gql/graphql.ts"
